@@ -112,6 +112,8 @@ module.exports = async ({ db, q, ok, denied, id }) => {
     assignment,
   ]);
   ok(await claim("first-reply"));
+  ok((await q("select count(*)::int as n from engagement_events where owner_id=$1 and event_type='queued' and channel='sms'", [owner]))[0].n === 1);
+  await denied("insert into engagement_events(owner_id,event_type,channel) values($1,'queued','email')", [owner]);
   ok(!(await claim("first-reply", 10)));
   ok(!(await claim("over-limit")));
   ok(
