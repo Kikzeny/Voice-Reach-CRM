@@ -449,7 +449,7 @@ test("test-mode checkout verifies the exact price and never uses inline products
     );
     assert.equal(
       captured.options.idempotencyKey,
-      "myari-base-checkout-cus_synthetic",
+      "myari-base-checkout-v2-cus_synthetic",
     );
     stripe.subscriptions.list = async () => ({
       data: [subscription()],
@@ -976,6 +976,9 @@ test("CRM checkout retries rotate after expiry, not during the same attempt or c
       : { data: history, has_more: more };
     const keys = [];
     stripe.checkout.sessions.create = async (_data, options) => {
+      // The legacy payload was rejected and the provider retained its v1 key.
+      // The corrected payload must use one shared, versioned deterministic claim.
+      assert.match(options.idempotencyKey, /^myari-base-checkout-v2-/);
       keys.push(options.idempotencyKey);
       return { id: "cs_synthetic", url: "https://checkout.stripe.com/c/pay_synthetic" };
     };

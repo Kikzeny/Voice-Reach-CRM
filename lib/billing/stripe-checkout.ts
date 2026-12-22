@@ -75,10 +75,15 @@ export async function checkoutAttemptOptions(
         "An existing subscription must be changed in Billing, not purchased again. No duplicate subscription was created.",
       );
   }
+  // Version the shared claim when the checkout payload contract changes.
+  // Stripe may cache a failed initial request even when no session exists;
+  // the old key cannot be reused with the corrected Managed Payments field.
+  // Both CRM and AI use the same deterministic v2 claim, after the open-session
+  // and subscription checks above; never randomize keys or rotate on a generic error.
   return {
     idempotencyKey: previous
-      ? `myari-base-checkout-${customerId}-${previous.id}`
-      : `myari-base-checkout-${customerId}`,
+      ? `myari-base-checkout-v2-${customerId}-${previous.id}`
+      : `myari-base-checkout-v2-${customerId}`,
   };
 }
 
