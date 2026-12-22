@@ -10,7 +10,7 @@ function assertStorageEnvironment() {
   const expected =
     process.env.VERCEL_ENV === "production"
       ? "qlochlyyimulyzzrzyac.supabase.co"
-      : "jojgdfpmaxvbhobjrsbm.supabase.co";
+      : "jzgbalyusrhkrolrrssx.supabase.co";
   let host = "";
   try {
     host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").hostname;
