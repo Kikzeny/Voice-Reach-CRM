@@ -431,6 +431,9 @@ test("test-mode checkout verifies the exact price and never uses inline products
   let captured;
   stripe.subscriptions.list = async () => ({ data: [], has_more: false });
   stripe.checkout.sessions.create = async (data, options) => {
+    // The owner sandbox defaults to Managed Payments. Without the explicit opt-out,
+    // Stripe rejects these direct subscription products for missing tax codes.
+    assert.deepEqual(data.managed_payments, { enabled: false });
     captured = { data, options };
     return { url: "https://checkout.stripe.com/c/pay_synthetic" };
   };
@@ -601,6 +604,7 @@ for (const plan of ["starter", "growth", "pro"])
         const mapping = f
           .load("lib/billing/ai/choices.ts")
           .monthlyChoice(plan, choice);
+        assert.deepEqual(payload.managed_payments, { enabled: false });
         assert.equal(payload.line_items.length, 1);
         assert.equal(payload.line_items[0].price, mapping.priceId);
         assert.equal(payload.line_items[0].quantity, 1);

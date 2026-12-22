@@ -145,6 +145,8 @@ export async function newAiCheckout(
       },
       metadata,
       payment_method_collection: "if_required",
+      // Match CRM-only checkout: MyARI is the direct merchant, not Managed Payments.
+      managed_payments: { enabled: false },
       success_url: `${appBaseUrl()}/dashboard/settings?tab=billing&aiCheckout=success`,
       cancel_url: `${appBaseUrl()}/dashboard/settings?tab=billing&aiCheckout=cancel`,
     },
