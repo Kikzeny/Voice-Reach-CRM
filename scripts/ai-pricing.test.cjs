@@ -959,3 +959,64 @@ test("retired public add-on route returns 410 for preview and a formerly valid a
     restore();
   }
 });
+
+test("CRM checkout retries rotate after expiry, not during the same attempt or card setup", async () => {
+  const restore = env(testBillingEnv());
+  try {
+    const f = setup(), stripe = stripeMock(f);
+    allPrices(stripe);
+    stripe.subscriptions.list = async () => ({ data: [], has_more: false });
+    let history = [], pending = [], more = false;
+    stripe.checkout.sessions.list = async (params) => params.status === "open"
+      ? { data: pending, has_more: false }
+      : { data: history, has_more: more };
+    const keys = [];
+    stripe.checkout.sessions.create = async (_data, options) => {
+      keys.push(options.idempotencyKey);
+      return { id: "cs_synthetic", url: "https://checkout.stripe.com/c/pay_synthetic" };
+    };
+    const checkout = f.load("lib/billing/stripe-checkout.ts");
+    const input = {
+      ownerId: owner,
+      customerId: "cus_synthetic",
+      planId: "starter",
+      billingPeriod: "monthly",
+      successUrl: "https://example.test/ok",
+      cancelUrl: "https://example.test/cancel",
+    };
+    await Promise.all([checkout.createSubscriptionSession(input), checkout.createSubscriptionSession(input)]);
+    assert.equal(keys[0], keys[1]);
+    history = [{ id: "cs_setup", mode: "setup", status: "complete" }];
+    await checkout.createSubscriptionSession(input);
+    assert.equal(keys[2], keys[0]);
+    history.push({ id: "cs_expired", mode: "subscription", status: "expired" });
+    await checkout.createSubscriptionSession({ ...input, planId: "growth" });
+    assert.notEqual(keys[3], keys[0]);
+    await checkout.createSubscriptionSession({ ...input, planId: "growth" });
+    assert.equal(keys[4], keys[3]);
+    // AI and standard plan choices must share the SAME attempt claim.
+    const ai = f.load("lib/billing/ai/stripe.ts");
+    await ai.newAiCheckout(owner, "starter", id(991));
+    assert.equal(keys[5], keys[3]);
+    pending = [{ id: "cs_open" }];
+    await assert.rejects(checkout.createSubscriptionSession(input), /open checkout/);
+    pending = [];
+    history = [{ id: "cs_race", mode: "subscription", status: "open" }];
+    await assert.rejects(checkout.createSubscriptionSession(input), /open checkout/);
+    history = [];
+    more = true;
+    await assert.rejects(checkout.createSubscriptionSession(input), /history could not be verified/);
+    assert.equal(keys.length, 6);
+    more = false;
+    history = [{ id: "cs_complete", mode: "subscription", status: "complete" }];
+    let subChecks = 0;
+    stripe.subscriptions.list = async () => ({
+      data: ++subChecks === 1 ? [] : [subscription()],
+      has_more: false,
+    });
+    await assert.rejects(checkout.createSubscriptionSession(input), /existing subscription/);
+    assert.equal(keys.length, 6);
+  } finally {
+    restore();
+  }
+});
