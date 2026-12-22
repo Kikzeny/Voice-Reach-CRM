@@ -1,5 +1,14 @@
 -- Apply after 00_tollfree_compatibility. No backfill or change to live switches.
 begin;
+-- Preserve the deployed engagement enum; explicitly admit the SMS-only
+-- queue receipt emitted by isv_claim_service_reply. Without this, real
+-- PostgreSQL rolls back a valid reply reservation even though the fixture passes.
+alter table public.engagement_events
+ drop constraint engagement_events_event_type_check,
+ add constraint engagement_events_event_type_check check (
+  event_type in ('delivered','listened','clicked','opened','replied','callback','opt_out','blocked','failed','task_completed')
+  or (event_type='queued' and channel is not distinct from 'sms')
+ );
 alter table public.isv_inbound_messages add column preference text,
  add column stop_proof jsonb;
 create index isv_sms_preferences on public.isv_inbound_messages(owner_id,assignment_id,phone,created_at desc)
