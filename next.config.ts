@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
     })();
     return [
       "/sms-consent/kikrealty/:path*",
+      "/sms-consent/myari/:path*",
       "/dashboard/settings/sms-consent",
       "/dashboard",
       "/dashboard/goals/:path*",
