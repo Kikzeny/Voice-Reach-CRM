@@ -3,7 +3,7 @@ import { mappedAiCustomer } from "./entitlements";
 import { requireAiBilling, verifyAiPrice } from "./stripe";
 import { choiceFromPrice, monthlyChoice, type MonthlyChoice } from "./choices";
 import { launchEligibility } from "./launch";
-import { AssistantFailure, put, entries, digest } from "@/lib/assistant/store";
+import { AssistantFailure, put, entries, digest, assistantDigest } from "@/lib/assistant/store";
 function policy() {
   const value = process.env.MYARI_AI_PLAN_CHANGE_PRORATION;
   if (!["none", "create_prorations", "always_invoice"].includes(value ?? ""))
@@ -180,7 +180,7 @@ export async function approvePlanChange(
     throw new AssistantFailure("Subscription changed. Preview again.", 409);
   const to = quote.to as ReturnType<typeof monthlyChoice>,
     expected = monthlyChoice(c.mapping.planId, to.choice);
-  if (digest(to) !== digest(expected) || policy() !== quote.policy)
+  // Supabase stores the quote as jsonb, which can reorder object keys.\n  // Compare every value canonically; retain the existing subscription fingerprint.\n  if (assistantDigest(to) !== assistantDigest(expected) || policy() !== quote.policy)
     throw new AssistantFailure(
       "Plan configuration changed. Preview again.",
       409,
