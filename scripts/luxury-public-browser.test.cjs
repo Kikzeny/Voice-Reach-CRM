@@ -31,5 +31,39 @@ if (!baseline && width === 390) {
     ["starter","growth","pro"].map(plan=>"/sign-up?plan="+plan+"&billing=yearly"));
   console.log("PASS annual choice survives CRM + AI comparison");
   console.log("PASS mobile pricing toggle, prices, checkout guard and annual links at 390px");
+
+  // MyARI software-marketing form: narrow browser acceptance; never submit.
+  const consentPath = "/sms-consent/myari";
+  assert.equal((await p.goto(base + consentPath)).status(), 200);
+  const consent = p.getByRole("checkbox");
+  const phone = p.getByRole("textbox", { name: "US mobile number" });
+  await consent.waitFor({state:"visible"});
+  assert.equal(await consent.isChecked(), false);
+  const mobileFits = async () => {
+    await p.evaluate(()=>document.fonts.ready);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth > innerWidth), false, "MyARI consent horizontal overflow");
+  };
+  await mobileFits();
+  await phone.fill("2025550101");
+  await consent.check();
+  assert.equal(await consent.isChecked(),true);
+  await phone.fill("2025550102");
+  assert.equal(await consent.isChecked(), false);
+  assert.ok(await p.getByRole("button", {name:"Save preference"}).isVisible());
+  assert.ok((await p.locator("form").innerText()).includes("Consent is optional"));
+  assert.equal(await p.evaluate(()=>Boolean(window.fbq || window.gtag)),false);
+  for (const suffix of ["/privacy","/terms"]) {
+    assert.ok(await p.locator('a[href="'+consentPath+suffix+'"]').count()>0);
+    assert.equal((await c.request.get(base+consentPath+suffix)).status(),200);
+  }
+  await phone.clear();
+  await p.screenshot({path:out+"/myari-sms-consent-390.jpg",quality:90,fullPage:true});
+  for(const suffix of ["/privacy","/terms"]) {
+    assert.equal((await p.goto(base+consentPath+suffix)).status(),200);
+    await mobileFits();
+    await p.screenshot({path:out+"/myari-sms-consent"+suffix.replace("/","-")+"-390.jpg",quality:90,fullPage:true});
+  }
+  console.log("PASS MyARI consent and legal pages at 390px; optional unchecked, phone reset, links, no tracking, no submission");
+
 }
 assert.deepEqual(errors,[]);await c.close();console.log("PASS "+(baseline?"baseline":"corrected")+" homepage + 20 feature pages at "+width);}fs.writeFileSync(out+"/geometry.json",JSON.stringify(rows,null,2));}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1});
