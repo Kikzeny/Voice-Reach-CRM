@@ -536,3 +536,102 @@ test("reconciliation API requires authentication, explicit confirmation, and ena
   assert.equal(f.tables.provider_sync_runs.length, 0);
   assert.equal(f.payloads.length, 0);
 });
+
+test("Slybroadcast accepts only a documented one-drop receipt and holds ambiguous outcomes without charging or retrying", async () => {
+  const f = setup();
+  const fields = {
+    SLYBROADCAST_USERNAME: "synthetic-rvm-user",
+    SLYBROADCAST_PASSWORD: "synthetic-rvm-password",
+    SLYBROADCAST_CALLER_ID: "+1 (555) 555-0199",
+    SLYBROADCAST_DISPO_URL: "",
+  };
+  const old = Object.fromEntries(Object.keys(fields).map(k => [k, process.env[k]]));
+  const calls = [];
+  let reply = "OK session_id=1234567890 number of phone=1";
+  let httpStatus = 200;
+  let transportFailure = false;
+  f.stubs["@/lib/billing/internal/service"] = { internalPaidActivityIssue: async () => null };
+  f.stubs["@/lib/billing/internal/execution"] = {
+    internalProviderFetch: async (_url, init, contract) => {
+      calls.push({ body: new URLSearchParams(init.body), signal: init.signal, contract });
+      if (transportFailure) throw new Error("Synthetic transport timeout");
+      return new Response(reply, { status: httpStatus });
+    },
+  };
+  const request = {
+    ownerId: f.owner,
+    contactId: f.contact.id,
+    channel: "voicemail",
+    to: "+1 (555) 555-0123",
+    audioUrl: "https://media.example.test/synthetic.wav",
+    campaignId: f.id(1),
+    recipientId: f.id(2),
+    idempotencyKey: "synthetic-one-drop",
+  };
+  try {
+    Object.assign(process.env, fields);
+    const adapter = f.load("lib/providers/slybroadcast.ts").slybroadcastProvider;
+    for (const to of ["555-555-0123 ext 4", "155555501234", "555-555-0199", "5555550123,5555550124"]) {
+      const before = calls.length;
+      const result = await adapter.send({ ...request, to });
+      assert.equal(result.ok, false);
+      assert.equal(result.status, "blocked");
+      assert.equal(calls.length, before);
+    }
+    const accepted = await adapter.send(request);
+    assert.equal(accepted.ok, true);
+    assert.equal(accepted.status, "queued");
+    assert.equal(accepted.providerMessageId, "1234567890");
+    assert.equal(calls[0].body.get("c_phone"), "5555550123");
+    assert.equal(calls[0].body.get("c_callerID"), "5555550199");
+    assert.equal(calls[0].contract.units, 1);
+    assert.equal(calls[0].contract.kind, "voicemail");
+    assert.ok(calls[0].signal instanceof AbortSignal);
+    for (const ambiguous of [
+      "NOT OK session_id=1234567890 number of phone=1",
+      "ERROR session_id=1234567890",
+      "OK session_id=1234567890 number of phone=2",
+      "OK session_id=1234567890 number of phone=10",
+      "OK session_id=0 number of phone=1",
+      "OK number of phone=1",
+      "session id unknown",
+      "OK session_id=1234567890 number of phone=1 unexpected text",
+      "",
+    ]) {
+      reply = ambiguous;
+      const result = await adapter.send(request);
+      assert.equal(result.ok, false);
+      assert.equal(result.status, "blocked");
+      assert.equal(result.uncertain, true);
+      assert.equal(result.providerMessageId, undefined);
+      assert.equal(result.rawResponse, undefined);
+    }
+    reply = "OK session_id=1234567890 number of phone=1";
+    httpStatus = 503;
+    assert.equal((await adapter.send(request)).uncertain, true);
+    httpStatus = 200;
+    transportFailure = true;
+    const timedOut = await adapter.send(request);
+    assert.equal(timedOut.ok, false);
+    assert.equal(timedOut.status, "blocked");
+    assert.equal(timedOut.uncertain, true);
+  
+    const store = f.load("lib/delivery/store.ts");
+    const messageId = await store.beginMessage(request, "slybroadcast");
+    await store.finishMessage(messageId, request, "slybroadcast", timedOut);
+    assert.equal(f.tables.outbound_messages.find(m => m.id === messageId).submission_status, "unknown");
+    assert.equal(f.tables.outbound_delivery_events.at(-1).event_type, "submitted");
+    f.tables.campaign_recipients.push({
+      id: request.recipientId,
+      owner_id: f.owner,
+      delivery_status: timedOut.status,
+    });
+    const lock = f.load("lib/campaigns/recipient-delivery-lock.ts");
+    assert.equal(await lock.claimRecipientForOutboundSend(request.recipientId, f.owner), false);
+    assert.equal(f.payloads.length, 0);
+  } finally {
+    for (const [k, v] of Object.entries(old))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+  }
+});

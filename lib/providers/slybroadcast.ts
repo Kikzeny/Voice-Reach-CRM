@@ -21,11 +21,28 @@ function audioTypeFromUrl(url: string): "wav" | "mp3" | "m4a" {
   return "mp3";
 }
 
-function digitsOnlyPhone(phone: string): string {
+/** The adapter's one-drop contract uses one North American 10-digit number. */
+function digitsOnlyPhone(phone: string): string | null {
+  if (!/^\+?[\d ().-]+$/.test(phone.trim())) return null;
   const digits = phone.replace(/\D/g, "");
-  // Slybroadcast US examples use 10-digit local form; keep last 10 when +1…
   if (digits.length === 11 && digits.startsWith("1")) return digits.slice(1);
-  return digits;
+  return digits.length === 10 ? digits : null;
+}
+
+/** The documented success means one submitted drop, not voicemail delivery. */
+function acceptedSession(response: Response, body: string): string | null {
+  if (!response.ok) return null;
+  return /^\s*OK\s+session_id=([1-9][0-9]{0,31})\s+number of phone=1\s*$/.exec(body)?.[1] ?? null;
+}
+
+function unconfirmedSubmission(): SendResult {
+  // An unconfirmed outcome must not be counted, billed or retried as a definitive failure.
+  return {
+    ok: false,
+    status: "blocked",
+    uncertain: true,
+    error: "Ringless voicemail submission is unconfirmed. Reconcile provider evidence before retrying.",
+  };
 }
 
 export const slybroadcastProvider: ProviderAdapter = {
@@ -65,11 +82,11 @@ export const slybroadcastProvider: ProviderAdapter = {
 
     const to = digitsOnlyPhone(request.to);
     const from = digitsOnlyPhone(callerId);
-    if (to.length < 10) {
+    if (!to || !from || to === from) {
       return {
         ok: false,
-        status: "failed",
-        error: "Invalid destination phone for Slybroadcast",
+        status: "blocked",
+        error: "A distinct valid North American destination and caller ID are required for Slybroadcast.",
       };
     }
 
@@ -106,28 +123,21 @@ export const slybroadcastProvider: ProviderAdapter = {
     try {
       const res = await internalProviderFetch("https://www.mobile-sphere.com/gateway/vmb.php", {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
       }, {ownerId:request.ownerId,operationKey:request.idempotencyKey,kind:"voicemail",units:1,contract:"slybroadcast:one-drop-v1"});
       const text = await res.text();
-      const ok = res.ok && /OK|session.?id/i.test(text) && !/ERROR/i.test(text);
-      const idMatch = text.match(/session[_ ]?id[=:\s]+([\w-]+)/i);
+      const session = acceptedSession(res, text);
+      if (!session) return unconfirmedSubmission();
       return {
-        ok,
-        providerMessageId: idMatch?.[1],
-        status: ok ? "queued" : "failed",
-        rawResponse: { body: text },
-        error: ok
-          ? undefined
-          : text.slice(0, 300) || "Slybroadcast rejected the campaign",
+        ok: true,
+        providerMessageId: session,
+        status: "queued",
       };
-    } catch (err) {
-      return {
-        ok: false,
-        status: "failed",
-        error:
-          err instanceof Error ? err.message : "Slybroadcast request failed",
-      };
+    } catch {
+      // Transport exceptions can happen after the provider has received the request.
+      return unconfirmedSubmission();
     }
   },
 
