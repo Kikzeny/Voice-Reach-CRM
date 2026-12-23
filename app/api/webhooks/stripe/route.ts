@@ -4,7 +4,9 @@ import {
   subscriptionStatus,
 } from "@/lib/billing/verification";
 import { apiOk, withApiHandler } from "@/lib/api-response";
-import { applyBillingPlan } from "@/lib/billing/settings-store";
+import { billingFromPlan } from "@/lib/billing/settings-store";
+import { DEFAULT_SETTINGS } from "@/lib/settings/defaults";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type { PlanId } from "@/lib/billing/plans";
 import { getStripe, isStripeConfigured } from "@/lib/stripe/config";
 import { NextResponse } from "next/server";
@@ -20,40 +22,55 @@ function planFromMetadata(
   return null;
 }
 
-async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
-  const ownerId = session.client_reference_id || session.metadata?.ownerId;
-  const planId = planFromMetadata(session.metadata);
-  if (!ownerId || !planId) return;
-
+async function handleCheckoutCompleted(event: Stripe.Event, session: Stripe.Checkout.Session) {
   const stripe = getStripe();
   const expanded = await stripe.checkout.sessions.retrieve(session.id, {
     expand: ["subscription"],
   });
   if (!checkoutIsEligible(expanded)) return;
-  if (typeof expanded.customer === "string") {
-    const { saveStripeCustomerId } =
-      await import("@/lib/billing/settings-store");
-    await saveStripeCustomerId(ownerId, expanded.customer);
-  }
+  const ownerId = expanded.client_reference_id || expanded.metadata?.ownerId;
+  if (!ownerId) return; // Public, unclaimed checkouts are handled by the authenticated claim route.
   const sub = expanded.subscription as Stripe.Subscription;
-  await handleSubscriptionChange(sub);
+  if (sub.metadata?.ownerId !== ownerId) throw Error("Checkout owner mismatch");
+  const customerId = typeof expanded.customer === "string" ? expanded.customer : expanded.customer?.id;
+  const subCustomerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  if (!customerId || customerId !== subCustomerId) throw Error("Checkout customer mismatch");
+  await handleSubscriptionChange(event, sub);
 }
 
-async function handleSubscriptionChange(subscription: Stripe.Subscription) {
+async function handleSubscriptionChange(event: Stripe.Event, subscription: Stripe.Subscription) {
   const ownerId = subscription.metadata?.ownerId;
-  const planId = planFromMetadata(subscription.metadata);
-  if (!ownerId || !planId) return;
+  if (!ownerId || !planFromMetadata(subscription.metadata)) return;
+  const stripe = getStripe();
+  const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+  const customer = await stripe.customers.retrieve(customerId);
+  if (customer.deleted || customer.metadata.ownerId !== ownerId)
+    throw Error("Subscription customer ownership cannot be verified");
+  // Reconcile the current customer subscription, not a delayed cancellation of an older plan.
+  const listed = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+  if (listed.has_more) throw Error("Incomplete subscription history");
+  const current = listed.data.filter(s => ["active", "trialing"].includes(s.status));
+  if (current.length > 1 || current.some(s => s.metadata.ownerId !== ownerId))
+    throw Error("Ambiguous subscription ownership");
+  const authoritative = current[0] ?? subscription;
   const choice =
-    subscription.items.data.length === 1 &&
-    subscription.items.data[0].quantity === 1
-      ? choiceFromPrice(subscription.items.data[0].price)
+    authoritative.items.data.length === 1 && authoritative.items.data[0].quantity === 1
+      ? choiceFromPrice(authoritative.items.data[0].price)
       : null;
-  if (choice && choice.planId !== planId)
-    throw Error("Subscription plan mapping does not match ownership metadata");
-  await applyBillingPlan(ownerId, planId, {
-    subscriptionStatus: subscriptionStatus(subscription.status),
+  // Exact provider price takes precedence over stale plan metadata after a portal change.
+  // Retain legacy metadata-based display for existing non-monthly subscriptions.
+  const planId = choice?.planId ?? planFromMetadata(authoritative.metadata);
+  if (!planId) throw Error("Subscription plan cannot be verified");
+  const billing = {
+    ...billingFromPlan(planId, 0, subscriptionStatus(authoritative.status)),
     ...(choice ? { monthlyPrice: choice.monthly, planName: choice.name } : {}),
+  };
+  const result = await supabaseAdmin.rpc("apply_stripe_billing_event", {
+    p_event_id: event.id, p_event_type: event.type, p_event_created: event.created,
+    p_owner: ownerId, p_customer: customerId, p_billing: billing, p_defaults: DEFAULT_SETTINGS,
   });
+  if (result.error || !["applied", "duplicate", "stale"].includes(result.data))
+    throw Error("Stripe billing event could not be committed");
 }
 
 export async function POST(request: Request) {
@@ -85,23 +102,22 @@ export async function POST(request: Request) {
   let event: Stripe.Event;
   try {
     event = stripe.webhooks.constructEvent(body, signature, secret);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Invalid signature";
-    return NextResponse.json({ error: message }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
   try {
     switch (event.type) {
       case "checkout.session.completed":
         await handleCheckoutCompleted(
-          event.data.object as Stripe.Checkout.Session,
+          event, event.data.object as Stripe.Checkout.Session,
         );
         break;
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
         await handleSubscriptionChange(
-          await stripe.subscriptions.retrieve(
+          event, await stripe.subscriptions.retrieve(
             (event.data.object as Stripe.Subscription).id,
           ),
         );
@@ -112,7 +128,7 @@ export async function POST(request: Request) {
         const reference = invoice.parent?.subscription_details?.subscription;
         if (reference)
           await handleSubscriptionChange(
-            await stripe.subscriptions.retrieve(
+            event, await stripe.subscriptions.retrieve(
               typeof reference === "string" ? reference : reference.id,
             ),
           );
@@ -121,10 +137,8 @@ export async function POST(request: Request) {
       default:
         break;
     }
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Webhook handler failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });
