@@ -930,6 +930,38 @@ test("concurrent quotes share a source-state claim; provider failure cannot trig
   }
 });
 
+test("no-proration plan change omits proration_date; definitive Stripe validation rejection permits a fresh quote only after unchanged provider state", async () => {
+  const restore = env({ ...testBillingEnv(), MYARI_AI_PLAN_CHANGE_PRORATION: "none" });
+  try {
+    const f = setup();
+    let current = crmSubscription(), attempts = 0;
+    const stripe = stripeMock(f, current);
+    allPrices(stripe);
+    stripe.subscriptions.list = async () => ({ data: [current], has_more: false });
+    stripe.invoices.createPreview = async (p) => {
+      assert.equal(p.subscription_details.proration_behavior, "none");
+      assert.equal(Object.hasOwn(p.subscription_details, "proration_date"), false);
+      return { currency: "usd", amount_due: 0 };
+    };
+    stripe.subscriptions.update = async (_id, p) => {
+      attempts++;
+      assert.equal(p.proration_behavior, "none");
+      assert.equal(Object.hasOwn(p, "proration_date"), false);
+      if (attempts === 1) throw Object.assign(Error("Stripe rejected"), { type: "StripeInvalidRequestError", statusCode: 400 });
+      current = subscription();
+      return current;
+    };
+    const api = f.load("lib/billing/ai/plan-change.ts");
+    const first = await api.previewPlanChange(owner, "ai");
+    await assert.rejects(api.approvePlanChange(owner, first.quoteId, first.digest), /without modifying/);
+    await assert.rejects(api.approvePlanChange(owner, first.quoteId, first.digest), /Subscription changed/);
+    const next = await api.previewPlanChange(owner, "ai");
+    await api.approvePlanChange(owner, next.quoteId, next.digest);
+    assert.equal(attempts, 2);
+    assert.equal(f.tables.audit_logs.filter(row => row.entity_type === "assistant_plan_change_claim").length, 2);
+  } finally { restore(); }
+});
+
 test("retired public add-on route returns 410 for preview and a formerly valid approval", async () => {
   const restore = env({
     ...testBillingEnv(),

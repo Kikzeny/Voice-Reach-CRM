@@ -63,7 +63,8 @@ async function current(owner: string) {
     throw new AssistantFailure("Billing period could not be verified", 409);
   const applied = (await entries(owner, "plan_change_outcome", undefined, 100))
     .filter(
-      (e) => e.metadata.subscriptionId === s.id && e.metadata.applied === true,
+      (e) => e.metadata.subscriptionId === s.id &&
+        (e.metadata.applied === true || e.metadata.definitivelyRejected === true),
     )
     .map((e) => e.id)
     .sort();
@@ -117,7 +118,7 @@ export async function previewPlanChange(owner: string, target: MonthlyChoice) {
     subscription_details: {
       items: [{ id: c.item.id, price: next.priceId, quantity: 1 }],
       proration_behavior: proration,
-      proration_date: at,
+      ...(proration === "none" ? {} : { proration_date: at }),
     },
   });
   if (invoice.currency !== "usd")
@@ -214,16 +215,40 @@ export async function approvePlanChange(
       "A change for this subscription version was already requested. Refresh Billing before retrying.",
       409,
     );
-  const updated = await getStripe().subscriptions.update(
-    c.s.id,
-    {
-      items: [{ id: c.item.id, price: to.priceId, quantity: 1 }],
-      payment_behavior: "pending_if_incomplete",
-      proration_behavior: quote.policy as ReturnType<typeof policy>,
-      proration_date: Number(quote.prorationDate),
-    },
-    { idempotencyKey: `ai-plan-${owner}-${claim}` },
-  );
+  let updated;
+  try {
+    updated = await getStripe().subscriptions.update(
+      c.s.id,
+      {
+        items: [{ id: c.item.id, price: to.priceId, quantity: 1 }],
+        payment_behavior: "pending_if_incomplete",
+        proration_behavior: quote.policy as ReturnType<typeof policy>,
+        ...(quote.policy === "none" ? {} : { proration_date: Number(quote.prorationDate) }),
+      },
+      { idempotencyKey: `ai-plan-${owner}-${claim}` },
+    );
+  } catch (error) {
+    // A validated Stripe 400 is not an unknown transport/payment outcome.
+    // Only unlock after a fresh authoritative read confirms identical state.
+    const e = error as { type?: string; statusCode?: number };
+    if (e?.type === "StripeInvalidRequestError" && e.statusCode === 400) {
+      const verified = await current(owner).catch(() => null);
+      if (verified && fingerprint(verified) === quote.fingerprint &&
+          verified.s.id === c.s.id) {
+        await put(owner, "plan_change_outcome", quoteId, "result", {
+          subscriptionId: c.s.id,
+          status: verified.s.status,
+          pending: false,
+          applied: false,
+          definitivelyRejected: true,
+          at: new Date().toISOString(),
+        });
+        throw new AssistantFailure("Stripe rejected the change without modifying the subscription. Preview again.", 409);
+      }
+    }
+    // Retain the original claim for every ambiguous or unverified failure.
+    throw error;
+  }
   await put(owner, "plan_change_outcome", quoteId, "result", {
     subscriptionId: updated.id,
     status: updated.status,
