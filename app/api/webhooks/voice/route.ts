@@ -14,6 +14,11 @@ async function handle(request: Request): Promise<NextResponse> {
       request,
       new URL(request.url).searchParams.get("provider") ?? "",
     );
+    if (result.acknowledgement === "OK")
+      return new NextResponse("OK", {
+        status: result.status,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
     return NextResponse.json(
       { result: result.result },
       { status: result.status },

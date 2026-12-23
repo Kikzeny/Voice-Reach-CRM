@@ -254,6 +254,69 @@ test("voicemail requires authentication and never treats ambiguous completed dis
   );
   assert.equal(f.tables.outbound_delivery_events.length, 0);
 });
+test("documented Slybroadcast raw dispositions return exact OK only after authenticated correlation and persistence", async () => {
+  const f = setup();
+  const mod = f.load("app/api/webhooks/delivery/[provider]/route.ts");
+  const compat = f.load("app/api/webhooks/voice/route.ts");
+  const session = "1234567890";
+  const failureSession = "1234567891";
+  f.tables.outbound_messages[0].provider = "slybroadcast";
+  f.tables.outbound_messages[0].channel = "voicemail";
+  f.tables.outbound_messages[0].provider_message_id = session;
+  f.tables.outbound_messages.push({
+    ...f.tables.outbound_messages[0],
+    id: f.id(102),
+    logical_key: "second",
+    provider_message_id: failureSession,
+  });
+  const body = (reference = session, status = "OK", reason = "") =>
+    '"' + reference + '"|"5550100000"|"' + status + '"|"' + reason + '"|"2026-12-22 11:15:00"|"synthetic-carrier"';
+  const request = (payload, token = "synthetic-voice-secret", legacy = false) =>
+    new Request(
+      "https://qa.example.test/api/webhooks/" + (legacy ? "voice?provider=slybroadcast&" : "delivery/slybroadcast?") + "token=" + token,
+      { method: "POST", headers: { "content-type": "text/plain" }, body: payload },
+    );
+  const post = (payload, token) =>
+    mod.POST(request(payload, token), { params: Promise.resolve({ provider: "slybroadcast" }) });
+  assert.equal((await post(body(), "bad")).status, 401);
+  const originalSecret = process.env.VOICE_WEBHOOK_SECRET;
+  const originalGate = process.env.DELIVERY_EVIDENCE_ENABLED;
+  try {
+    delete process.env.VOICE_WEBHOOK_SECRET;
+    assert.equal((await post(body())).status, 401);
+    process.env.VOICE_WEBHOOK_SECRET = originalSecret;
+    process.env.DELIVERY_EVIDENCE_ENABLED = "false";
+    assert.equal((await post(body())).status, 503);
+  } finally {
+    process.env.VOICE_WEBHOOK_SECRET = originalSecret;
+    process.env.DELIVERY_EVIDENCE_ENABLED = originalGate;
+  }
+  assert.equal((await post(body(session, "completed"))).status, 400);
+  assert.equal((await post(body().replace('"5550100000"', '5550100000'))).status, 400);
+  assert.equal((await post(body("1234567899"))).status, 503);
+  assert.equal(f.tables.outbound_delivery_events.length, 0);
+  f.fail("outbound_delivery_events");
+  const failed = await post(body());
+  assert.equal(failed.status, 503);
+  assert.notEqual(await failed.text(), "OK");
+  f.fail(null);
+  const accepted = await post(body());
+  assert.equal(accepted.status, 200);
+  assert.match(accepted.headers.get("content-type"), /^text\/plain/);
+  assert.equal(await accepted.text(), "OK");
+  const duplicate = await compat.POST(request(body(), undefined, true));
+  assert.equal(duplicate.status, 200);
+  assert.equal(await duplicate.text(), "OK");
+  const failure = await post(body(failureSession, "Failure", "Synthetic failure"));
+  assert.equal(failure.status, 200);
+  assert.equal(await failure.text(), "OK");
+  assert.deepEqual(f.tables.outbound_delivery_events.map(r => r.event_type), ["delivered", "failed"]);
+  assert.ok(f.tables.outbound_delivery_events.every(r => r.owner_id === f.owner && r.occurred_at === null));
+  assert.ok(!JSON.stringify(f.tables.outbound_delivery_events).includes("5550100000"));
+  assert.ok(!JSON.stringify(f.tables.outbound_delivery_events).includes("Synthetic failure"));
+  assert.equal(f.engagement.length, 2);
+  assert.equal(f.payloads.length, 0);
+});
 test("complaint suppression is owner scoped and safely repeated on webhook replay", async () => {
   const f = setup(),
     handle = f.load("lib/delivery/webhook.ts").processDeliveryWebhook;
