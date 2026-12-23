@@ -89,6 +89,13 @@ const SettingsSchema = z.object({
   updatedAt: z.string(),
 });
 
+// A Stripe checkout can persist billing before the user completes their profile.
+// Keep the user-edit schema strict while accepting the valid stored default.
+const StoredSettingsSchema = SettingsSchema.extend({
+  profile: SettingsSchema.shape.profile.extend({
+    fullName: z.string().trim().max(200),
+  }),
+});
 const PostSchema = z.object({ settings: SettingsSchema });
 
 async function loadSavedSettings(
@@ -108,7 +115,7 @@ async function loadSavedSettings(
   const settings = (data?.metadata as { settings?: UserSettings })?.settings;
   if (!settings) return null;
   try {
-    const parsed = SettingsSchema.parse(settings);
+    const parsed = StoredSettingsSchema.parse(settings);
     if (
       parsed.profile.avatarUrl &&
       !parsed.profile.avatarUrl.startsWith("https://")
@@ -197,6 +204,7 @@ export const GET = withApiHandler(async () => {
     ...settings,
     profile: {
       ...settings.profile,
+      fullName: settings.profile.fullName || clerkName || DEFAULT_SETTINGS.profile.fullName,
       ...(clerkImageUrl ? { avatarUrl: clerkImageUrl } : {}),
     },
     security: { twoFactorEnabled: actualMfa },
