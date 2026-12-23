@@ -673,7 +673,17 @@ for (const plan of ["starter", "growth", "pro"])
         /expired or changed/,
       );
       assert.equal(updates, 0);
-      // PostgreSQL jsonb does not preserve insertion order of the price choice.\n      const saved = f.tables.audit_logs.find((r) => r.entity_type === "assistant_plan_change_quote" && r.entity_id === quote.quoteId);\n      assert.ok(saved);\n      saved.metadata.to = Object.fromEntries(Object.entries(saved.metadata.to).reverse());\n      const validTo = saved.metadata.to;\n      saved.metadata.to = { ...validTo, monthly: validTo.monthly + 1 };\n      await assert.rejects(api.approvePlanChange(owner, quote.quoteId, quote.digest), /Plan configuration changed/);\n      assert.equal(updates, 0);\n      saved.metadata.to = validTo;\n      await api.approvePlanChange(owner, quote.quoteId, quote.digest);\n      assert.equal(updates, 1);
+      // PostgreSQL jsonb does not preserve insertion order of the price choice.
+      const saved = f.tables.audit_logs.find((r) => r.entity_type === "assistant_plan_change_quote" && r.entity_id === quote.quoteId);
+      assert.ok(saved);
+      saved.metadata.to = Object.fromEntries(Object.entries(saved.metadata.to).reverse());
+      const validTo = saved.metadata.to;
+      saved.metadata.to = { ...validTo, monthly: validTo.monthly + 1 };
+      await assert.rejects(api.approvePlanChange(owner, quote.quoteId, quote.digest), /Plan configuration changed/);
+      assert.equal(updates, 0);
+      saved.metadata.to = validTo;
+      await api.approvePlanChange(owner, quote.quoteId, quote.digest);
+      assert.equal(updates, 1);
       assert.equal(
         f
           .load("lib/billing/ai/entitlements.ts")

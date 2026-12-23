@@ -180,7 +180,9 @@ export async function approvePlanChange(
     throw new AssistantFailure("Subscription changed. Preview again.", 409);
   const to = quote.to as ReturnType<typeof monthlyChoice>,
     expected = monthlyChoice(c.mapping.planId, to.choice);
-  // Supabase stores the quote as jsonb, which can reorder object keys.\n  // Compare every value canonically; retain the existing subscription fingerprint.\n  if (assistantDigest(to) !== assistantDigest(expected) || policy() !== quote.policy)
+  // Supabase stores the quote as jsonb, which can reorder object keys.
+  // Compare every value canonically; retain the existing subscription fingerprint.
+  if (assistantDigest(to) !== assistantDigest(expected) || policy() !== quote.policy)
     throw new AssistantFailure(
       "Plan configuration changed. Preview again.",
       409,
