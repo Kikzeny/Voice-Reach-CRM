@@ -17,6 +17,7 @@ export function MarketingScripts() {
   if (
     !enabled ||
     pathname?.startsWith("/sms-consent/kikrealty") ||
+    pathname?.startsWith("/sms-consent/myari") ||
     pathname?.startsWith("/dashboard")
   )
     return null;
