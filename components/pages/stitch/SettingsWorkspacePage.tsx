@@ -1332,13 +1332,13 @@ function SettingsSession() {
               <AiUsagePanel />
               <div className="mb-6 rounded-2xl border border-outline-variant/15 bg-champagne/40 p-6">
                 <p className="font-serif text-[24px] font-semibold text-ink">
-                  {internalAccess ? "Internal · permanent complimentary access" : settings.billing.subscriptionStatus === "active"
+                  {internalAccess ? "Internal · permanent complimentary access" : subscriptionActive
                     ? settings.billing.planName
                     : "No active plan"}
                 </p>
                 <p className="text-[15px] text-slate-text">
-                  {internalAccess ? "No trial expiration or recurring subscription required. Provider spending requires independent authorization and verified safeguards." : settings.billing.subscriptionStatus === "active"
-                    ? `$${(settings.billing.billedAmount ?? settings.billing.monthlyPrice).toFixed(2)} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}`
+                  {internalAccess ? "No trial expiration or recurring subscription required. Provider spending requires independent authorization and verified safeguards." : subscriptionActive
+                    ? `${settings.billing.subscriptionStatus === "trialing" ? "Free trial · then " : ""}$${(settings.billing.billedAmount ?? settings.billing.monthlyPrice).toFixed(2)} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}`
                     : "Pay with Stripe to unlock your workspace"}
                 </p>
                 {internalAccess ? <Link href="/dashboard/settings/internal-access" className="mt-4 block underline">Daily allowances, spending safeguards and usage →</Link> : planUsage ? (
@@ -1403,7 +1403,7 @@ function SettingsSession() {
                   hidden={internalAccess}
                   className="mt-4 rounded-full bg-rose-gold px-6 py-2.5 text-[14px] font-medium text-ivory"
                 >
-                  {settings.billing.subscriptionStatus === "active"
+                  {subscriptionActive
                     ? "Change plan"
                     : "Choose a plan & pay"}
                 </button>
@@ -1606,13 +1606,15 @@ function SettingsSession() {
             <p className="font-serif text-[20px] font-semibold text-ink">
               {internalAccess ? "Internal · permanent access" : billingVerified === false
                 ? "Unable to verify plan"
-                : settings.billing.subscriptionStatus === "active"
+                : subscriptionActive
                   ? settings.billing.planName
                   : "No active plan"}
             </p>
             <p className="text-[14px] text-slate-text">
-              {internalAccess ? "Complimentary product access. Existing Stripe history is preserved; no checkout is required." : settings.billing.subscriptionStatus === "active"
-                ? settings.billing.billedAmount !== undefined
+              {internalAccess ? "Complimentary product access. Existing Stripe history is preserved; no checkout is required." : subscriptionActive
+                ? settings.billing.subscriptionStatus === "trialing"
+                  ? `Free trial · then $${settings.billing.billedAmount ?? settings.billing.monthlyPrice} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}. Manage your trial in Stripe.`
+                  : settings.billing.billedAmount !== undefined
                   ? `Stripe subscription: $${settings.billing.billedAmount} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}. View invoices in Stripe.`
                   : `Catalog plan price: $${settings.billing.monthlyPrice} / month. View actual invoices in Stripe.`
                 : "Complete Stripe checkout to activate"}
