@@ -13,12 +13,12 @@ create index if not exists stripe_billing_receipts_owner_created
   on public.stripe_billing_webhook_receipts(owner_id,event_created desc);
 alter table public.stripe_billing_webhook_receipts enable row level security;
 revoke all on public.stripe_billing_webhook_receipts from public,anon,authenticated;
-grant select on public.stripe_billing_webhook_receipts to service_role;
+grant select,insert on public.stripe_billing_webhook_receipts to service_role;
 
 create or replace function public.apply_stripe_billing_event(
   p_event_id text,p_event_type text,p_event_created bigint,p_owner text,
   p_customer text,p_billing jsonb,p_defaults jsonb
-) returns text language plpgsql security definer set search_path=public,pg_temp as $$
+) returns text language plpgsql security invoker set search_path=public,pg_temp as $$
 declare
   prior_owner text; prior_customer text; latest_settings jsonb; next_settings jsonb;
   last_applied bigint;

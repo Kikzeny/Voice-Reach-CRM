@@ -7,12 +7,12 @@ const { PGlite } = require("@electric-sql/pglite");
 (async () => {
   const db = new PGlite();
   try {
-    await db.exec(`create role anon; create role authenticated; create role service_role;
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create table public.audit_logs (
         id uuid primary key default gen_random_uuid(), owner_id text not null,
         action text not null, entity_type text not null, metadata jsonb not null,
         created_at timestamptz not null default now()
-      );`);
+      ); grant select,insert on public.audit_logs to service_role;`);
     await db.exec(fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261223060000_stripe_billing_receipts.sql"), "utf8"));
     const defaults = {profile:{fullName:""}, workspace:{name:"New"}, team:[], billing:{voiceMinutesUsed:0}};
     const billing = (planId, price, status) => ({planId,planName:planId,monthlyPrice:price,subscriptionStatus:status,voiceMinutesLimit:100,voiceMinutesUsed:0});
