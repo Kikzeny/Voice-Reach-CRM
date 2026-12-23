@@ -922,6 +922,9 @@ test("concurrent quotes share a source-state claim; provider failure cannot trig
       /already requested/,
     );
     assert.equal(attempts, 1);
+    const claims = f.tables.audit_logs.filter((row) => row.entity_type === "assistant_plan_change_claim");
+    assert.equal(claims.length, 1);
+    assert.match(claims[0].entity_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
   } finally {
     restore();
   }

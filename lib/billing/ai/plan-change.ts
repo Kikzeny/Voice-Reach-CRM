@@ -1,4 +1,5 @@
 import { getStripe } from "@/lib/stripe/config";
+import { stableRecordId } from "@/lib/reviews/store";
 import { mappedAiCustomer } from "./entitlements";
 import { requireAiBilling, verifyAiPrice } from "./stripe";
 import { choiceFromPrice, monthlyChoice, type MonthlyChoice } from "./choices";
@@ -200,8 +201,11 @@ export async function approvePlanChange(
   }
   await verifyAiPrice(to.priceId, to.monthly);
   const claim = digest({ subscription: c.s.id, source: quote.fingerprint });
+  // audit_logs.entity_id is a UUID, not the 64-character source digest.
+  // Preserve the source-state digest as Stripe’s idempotency key.
+  const claimEntityId = stableRecordId(owner, "plan-change-claim", claim);
   if (
-    !(await put(owner, "plan_change_claim", claim, "once", {
+    !(await put(owner, "plan_change_claim", claimEntityId, "once", {
       quoteId,
       state: "requested",
     }))
