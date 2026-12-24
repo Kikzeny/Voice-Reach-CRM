@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       "/sms-consent/kikrealty/:path*",
       "/sms-consent/myari/:path*",
       "/dashboard/settings/sms-consent",
+      "/resources/2027-realtor-accelerator/preferences",
       "/dashboard",
       "/dashboard/goals/:path*",
     ].map((source) => ({
@@ -73,3 +74,4 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+

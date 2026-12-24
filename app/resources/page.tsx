@@ -1,3 +1,5 @@
+import { acceleratorConfig } from "@/lib/marketing/accelerator/config";
+import { ACCELERATOR_PATH } from "@/lib/marketing/accelerator/shared";
 import { ResourceSearch } from "@/components/marketing/resource-search";
 import { FEATURE_PAGES } from "@/lib/seo/feature-pages";
 import { JsonLd } from "@/components/marketing/json-ld";
@@ -45,6 +47,7 @@ export default function ResourcesHubPage() {
             Practice a showing follow-up, compare CRM plans or build a campaign draft.
           </p>
           <ResourceSearch entries={entries} />
+          {acceleratorConfig()?.production ? <p className="mt-4 text-sm font-semibold text-rose-gold-deep underline"><Link href={ACCELERATOR_PATH}>Complimentary 2027 Realtor Business Accelerator Kit</Link></p> : null}
           <nav aria-label="Free tools" className="mt-4 flex flex-wrap justify-center gap-3 text-sm font-medium underline">
             <Link href="/resources/real-estate-closing-goals">Commission calculator</Link>
             <Link href="/resources/real-estate-lead-conversion-calculator">Lead calculator</Link>
@@ -136,3 +139,4 @@ export default function ResourcesHubPage() {
     </MarketingShell>
   );
 }
+

@@ -18,6 +18,7 @@ export function MarketingScripts() {
     !enabled ||
     pathname?.startsWith("/sms-consent/kikrealty") ||
     pathname?.startsWith("/sms-consent/myari") ||
+    pathname?.startsWith("/resources/2027-realtor-accelerator/preferences") ||
     pathname?.startsWith("/dashboard")
   )
     return null;
@@ -62,3 +63,4 @@ export function MarketingScripts() {
     </>
   );
 }
+
