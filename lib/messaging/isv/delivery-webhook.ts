@@ -59,6 +59,12 @@ export async function managedDeliveryWebhook(request: Request, scope?: "customer
       )
     )
       return new Response(null, { status: 403 });
+    if(raw.ErrorCode==="21610" && ["failed","undelivered"].includes(raw.MessageStatus)){
+      const hold=await db.rpc("isv_hold_unsubscribed",{
+        p_owner:a.data.owner_id,p_assignment:a.data.id,p_key:null,p_sid:raw.MessageSid
+      });
+      if(hold.error||hold.data!==true)return new Response(null,{status:503});
+    }
     const result = await db.rpc("isv_record_delivery", {
       p_owner: a.data.owner_id,
       p_assignment: a.data.id,
@@ -77,3 +83,4 @@ export async function managedDeliveryWebhook(request: Request, scope?: "customer
     return new Response(null, { status: 503 });
   }
 }
+

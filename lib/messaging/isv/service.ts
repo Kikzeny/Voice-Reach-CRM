@@ -1,3 +1,4 @@
+import { replyEvidence } from "./service-reply";
 import { customerCareSender } from "./customer-care";
 import { isTollfree, assertOwnerTollfree } from "./tollfree";
 import { authorizeOwnerServiceRequest } from "@/lib/messaging/owner-sms/service-authorization";
@@ -200,13 +201,20 @@ export async function prepareSms(request: SendRequest) {
       request.body || "",
     ]),
   );
-  const claim = await db.rpc(request.ownerId === OWNER_SMS_OWNER_ID ? "isv_claim_sms_purpose" : "isv_claim_sms", {
+  const reply = replyEvidence(request);
+  if (reply && (assignment.id !== reply.assignment || request.ownerId === OWNER_SMS_OWNER_ID ||
+      assignment.approved_purpose !== "service" || isTollfree(assignment) ||
+      process.env.DELIVERY_EVIDENCE_ENABLED !== "true" || !process.env.APP_BASE_URL?.startsWith("https://")))
+    throw Error("Service sender or delivery tracking changed. Refresh the conversation.");
+  const claim = await db.rpc(reply ? "isv_claim_service_reply" : request.ownerId === OWNER_SMS_OWNER_ID ? "isv_claim_sms_purpose" : "isv_claim_sms", {
     p_owner: request.ownerId,
     p_assignment: assignment.id,
     p_contact: request.contactId,
     p_phone: to,
     p_key: operation,
     p_hash: hash,
+    ...(reply ? {p_version:reply.version,p_consent:reply.consent,p_charge:reply.charge,
+      p_limit:reply.limit,p_expires:reply.expires,p_body:request.body} : {}),
     ...(request.ownerId === OWNER_SMS_OWNER_ID ? {p_purpose: request.ownerSmsService ? "service" : "marketing"} : {}),
   });
   if (claim.error || claim.data !== true)
@@ -347,3 +355,4 @@ export async function installCredential(
       "Credential binding failed. Existing bindings were not overwritten.",
     );
 }
+

@@ -11,10 +11,22 @@ const esbuild = require("esbuild"),
   await esbuild.build({
     stdin: {
       contents:
-        'import React from "react";import{createRoot}from"react-dom/client";import{ManagedMessagingSetup}from"./components/messaging/managed-setup";createRoot(document.getElementById("root")).render(<ManagedMessagingSetup/>);',
+        'import React from "react";import{createRoot}from"react-dom/client";import{ManagedMessagingSetup}from"./components/messaging/managed-setup";import {SenderSelector} from "./components/messaging/sender-selector";import {ServiceOptIn} from "./components/messaging/service-opt-in";createRoot(document.getElementById("root")).render(location.pathname==="/sender"?<SenderSelector activeBrand={location.search.startsWith("?generic")?"Current workspace":"KikRealty Customer Care"}/>:location.pathname==="/b/sms/fixture"?<ServiceOptIn name="Fixture Homes" number="+14075550187" terms="/terms" privacy="/privacy" keyword="JOIN BBBBBBBBBBBB"/>:<ManagedMessagingSetup/>);',
       resolveDir: root,
       loader: "jsx",
     },
+    plugins:[{name:"fixture-sessions",setup(build){
+      build.onResolve({filter:/^@clerk\/nextjs$/},()=>({path:"clerk",namespace:"fixture"}));
+      build.onLoad({filter:/.*/,namespace:"fixture"},()=>({resolveDir:root,contents:`
+        import { createElement } from "react";
+        export const UserButton=()=>createElement("button", {type:"button"}, "Open profile");
+        export const useSession=()=>({session:{id:location.search==="?generic-team"?"b":"a"}});
+        export const useSessionList=()=>({isLoaded:true,sessions:[
+          {id:"a",status:"active",user:{primaryEmailAddress:{emailAddress:"agent@example.com"}}},...(location.search==="?single" ? [] :
+            [{id:"b",status:"active",user:{primaryEmailAddress:{emailAddress:"hello@myari.io"}}}]),
+          {id:"c",status:"revoked"}],setActive:async({session})=>sessionStorage.setItem("selected",session)});
+      `}));
+    }}],
     bundle: true,
     outfile: out,
     jsx: "automatic",
@@ -42,6 +54,7 @@ const esbuild = require("esbuild"),
       res.setHeader("Content-Type", "text/css");
       return res.end(css);
     }
+    if(req.url==="/api/settings/brand-kit")return res.end(JSON.stringify({kit:{agentName:"Kit Agent",businessName:"Kit Homes"}}));
     if (req.url === "/api/messaging/setup") {
       res.setHeader("Content-Type", "application/json");
       if (req.method === "POST") {
@@ -75,6 +88,8 @@ const esbuild = require("esbuild"),
         JSON.stringify({
           success: true,
           saved,
+          team: req.headers.referer?.endsWith("/team"),
+          ...(saved && req.headers.referer?.endsWith("/approved") ? {offer:"a".repeat(64),link:"/b/sms/fixture",quote:{registration:1500000,monthly:2000000,inbound:9000,outbound:11000,carrier:4000,limit:25000000,expires:"2099-01-01"}}:{}),
           channels: ["sms", "email", "voicemail"].map((channel) => ({
             channel,
             state: "pending_verification",
@@ -129,6 +144,12 @@ const esbuild = require("esbuild"),
       return route.continue();
     });
     const page = await context.newPage();
+    await page.goto(origin+"/team");
+    await page.waitForFunction(()=>document.querySelector('input[type="email"]')?.value==="hello@myari.io");
+    ok(await page.getByLabel("Legal business or trading name").inputValue()==="Kikzeny Cartagena LLC");
+    ok(await page.getByLabel("Privacy policy URL").inputValue()==="https://www.myari.io/privacy");
+    ok(await page.getByLabel("Terms URL").inputValue()==="https://www.myari.io/terms");
+    ok(!await page.getByRole("checkbox").last().isChecked() && posts===0);
     for (const [width, height] of [
       [1440, 900],
       [768, 1024],
@@ -164,6 +185,8 @@ const esbuild = require("esbuild"),
       ok(posts === previousPosts);
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (width === 1440) {
+        ok(await page.getByLabel("Agent name",{exact:true}).inputValue()==="Kit Agent");
+        ok(!(await page.getByLabel("I will send only").isChecked()));
         await page.getByText("Additional registration details (optional)").click();
         for (const [label, value] of [
           ["Legal business or trading name", "Synthetic Realty"],
@@ -234,6 +257,54 @@ const esbuild = require("esbuild"),
         fullPage: true,
       });
     }
+    await page.goto(origin+"/sender?single");
+    const single = page.getByLabel("Sender workspace");
+    await single.waitFor();
+    ok(await single.isDisabled());
+    ok(await single.locator("option").count() === 1);
+    ok(await page.getByRole("button", { name: "Open profile" }).isVisible());
+    ok(await page.getByText("Add account", { exact: true }).isVisible());
+    ok(await page.getByText(/Account menu → Log out/).isVisible());
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const [query, expected] of [
+      ["generic-personal", "agent@example.com"],
+      ["generic-team", "MyARI business communications"],
+    ]) {
+      await page.goto(origin + "/sender?" + query);
+      const active = page.getByLabel("Sender workspace").locator("option:checked");
+      ok(await active.innerText() === expected);
+    }
+    await page.goto(origin+"/sender");
+    const selector=page.getByLabel("Sender workspace");
+    await selector.waitFor();
+    ok(await selector.locator("option:checked").innerText() === "KikRealty Customer Care");
+    ok(await selector.locator("option").count()===2);
+    ok(await selector.locator('option[value="c"]').count()===0);
+    ok(await selector.locator('option[value="b"]').innerText() === "MyARI business communications");
+    await selector.selectOption("b");
+    await page.waitForURL(origin+"/dashboard/settings/messaging");
+    ok(await page.evaluate(()=>sessionStorage.getItem("selected")==="b"));
+    await page.goto(origin+"/approved");
+    await page.getByText(/Registration .*1.50 once/).waitFor();
+    const register = page.getByRole("button", {name:"Accept rates and register sender"});
+    ok(await register.isVisible());
+    await page.getByLabel("Agent name", {exact:true}).fill("Edited representative");
+    ok(!await register.count() && posts===2);
+    const qr = page.locator("canvas");
+    await qr.waitFor();
+    ok(await qr.evaluate(c=>c.width>=384 && c.toDataURL().startsWith("data:image/png")));
+    const download = page.waitForEvent("download");
+    await page.getByText("Download QR code").click();
+    ok((await download).suggestedFilename()==="sms-opt-in.png");
+    await page.getByText("Preview opt-in form").click();
+    const checkbox=page.getByRole("checkbox");
+    await checkbox.waitFor();
+    ok(!await checkbox.isChecked());
+    ok(await page.locator("a[href^=sms]").count()===0);
+    await checkbox.check();
+    ok(await page.getByRole("link",{name:"Open text message"}).getAttribute("href")==="sms:+14075550187?body=JOIN%20BBBBBBBBBBBB");
+    await checkbox.uncheck();
+    ok(await page.locator("a[href^=sms]").count()===0 && posts===2);
     ok(forbidden === 0);
     ok(!Object.keys(saved.setup).some((k) => /key|token|sid|ownerId/i.test(k)));
     const result = {
@@ -257,3 +328,4 @@ const esbuild = require("esbuild"),
   console.error(e);
   process.exitCode = 1;
 });
+

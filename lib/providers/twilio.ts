@@ -1,3 +1,4 @@
+import { supabaseAdmin as smsDb } from "@/lib/supabaseAdmin";
 import { internalProviderFetch } from "@/lib/billing/internal/execution";
 import { smsSegments } from "@/lib/messaging/managed-policy";
 import { internalPaidActivityIssue } from "@/lib/billing/internal/service";
@@ -90,6 +91,14 @@ export const twilioProvider: ProviderAdapter = {
             : res.status >= 400 && res.status < 500
               ? "failed"
               : "unknown";
+        if (state==="failed" && String(raw?.code)==="21610") {
+          const hold=await smsDb.rpc("isv_hold_unsubscribed",{
+            p_owner:request.ownerId!,p_assignment:assignment.id,p_key:operation,p_sid:null
+          });
+          if(hold.error || hold.data!==true)throw Error("Provider opt-out storage unavailable.");
+          await finishSms(request.ownerId!,operation,"failed",providerMessageId);
+          return {ok:false,status:"blocked",error:"The carrier reports an opt-out. Only the recipient can restart service texts with START or UNSTOP."};
+        }
         await finishSms(request.ownerId!, operation, state, providerMessageId);
         return {
           ok: state === "sent",
@@ -154,3 +163,4 @@ export const twilioProvider: ProviderAdapter = {
     };
   },
 };
+

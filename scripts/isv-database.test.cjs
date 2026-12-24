@@ -438,6 +438,8 @@ const { PGlite } = require(
   await db.exec('reset role');await assert.rejects(()=>q("update audit_logs set metadata='{}' where id=$1",[receipt]),/CARE_EVIDENCE_IMMUTABLE/);checks++;
   await assert.rejects(()=>q("delete from audit_logs where id=$1",[receipt]),/CARE_EVIDENCE_IMMUTABLE/);checks++;
   for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(()=>review(),/permission denied/);checks++;await db.exec('reset role');}
+  await db.exec(fs.readFileSync(path.join(__dirname, "../docs/messaging-isv/release/02_sms_preferences.sql"), "utf8"));
+  await require("./isv/preferences.cjs")({ db,q,ok,denied,id });
   await db.close();
   console.log(
     JSON.stringify({
@@ -452,3 +454,4 @@ const { PGlite } = require(
   console.error(e);
   process.exitCode = 1;
 });
+

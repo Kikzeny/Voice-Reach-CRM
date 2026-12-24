@@ -5,7 +5,8 @@ import {
   validateTwilioSignature,
   twilioWebhookPublicUrl,
 } from "@/lib/webhooks/twilio-signature";
-import { normalizeE164, classifyReply } from "@/lib/communications/inbound";
+import { preferenceKind, inboundDate } from "./preferences";
+import { normalizeE164 } from "@/lib/communications/inbound";
 import { resolveCredential, digest } from "./service";
 const xml = () =>
   new Response("<Response></Response>", {
@@ -67,12 +68,8 @@ export async function managedSmsWebhook(request: Request, scope?: "customer-care
       return new Response("Invalid signature", { status: 403 });
     const keyword = (raw.OptOutType || "").toUpperCase(),
       body = (raw.Body || "").trim();
-    const kind =
-      keyword === "STOP" || classifyReply(body) === "Opt-out"
-        ? "stop"
-        : keyword === "HELP" || /^HELP$/i.test(body)
-          ? "help"
-          : "reply";
+    const kind = preferenceKind(body, keyword);
+    const preference = kind === "stop" || kind === "start" || kind === "join";
     // The receipt RPC resolves a unique normalized contact within this owner, atomically.
     const hash = digest(
       JSON.stringify(
@@ -81,7 +78,7 @@ export async function managedSmsWebhook(request: Request, scope?: "customer-care
           .map((k) => [k, raw[k]]),
       ),
     );
-    const saved = await db.rpc("isv_receive_sms", {
+    const receipt = {
       p_owner: a.owner_id,
       p_assignment: a.id,
       p_sid: sid,
@@ -89,8 +86,17 @@ export async function managedSmsWebhook(request: Request, scope?: "customer-care
       p_phone: from,
       p_body: raw.Body || "",
       p_kind: kind,
-      p_contact: null,
+    };
+    const ordinary = () => db.rpc("isv_receive_sms", {
+      ...receipt, p_contact: null, p_kind: kind === "stop" || kind === "help" ? kind : "reply",
     });
+    let saved = preference ? await db.rpc("isv_receive_preference", {
+      ...receipt, p_account: account, p_number: to,
+      p_received: kind === "stop" ? null : await inboundDate(account, token, sid, from, to, raw.Body),
+    }) : await ordinary();
+    // During a rolling release, keep recording replies and enforcing STOP.
+    if (preference && (saved.error?.code === "PGRST202" || (kind === "stop" && saved.error)))
+      saved = await ordinary();
     if (saved.error)
       return new Response("Event could not be committed; retry", {
         status: 503,
@@ -102,3 +108,4 @@ export async function managedSmsWebhook(request: Request, scope?: "customer-care
     });
   }
 }
+

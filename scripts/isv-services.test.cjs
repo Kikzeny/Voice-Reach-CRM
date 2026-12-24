@@ -61,7 +61,7 @@ const { fixture } = require("./campaign-audit/harness.cjs");
       claimed++;
       return { data: claimed === 1, error: null };
     }
-    if (name === "isv_receive_sms") {
+    if (name === "isv_receive_sms" || name === "isv_receive_preference") {
       received++;
       ok(p.p_owner === owner && p.p_assignment === assignment.id);
       return { data: true, error: null };
@@ -147,15 +147,29 @@ const { fixture } = require("./campaign-audit/harness.cjs");
       .status === 200,
   );
   ok(received === 2);
+  const previousFetch = global.fetch;
   const kinds = [];
+  let reads = 0;
+  global.fetch = async (url, options) => {
+    reads++;
+    assert.equal(options.method, "GET");
+    return Response.json({ sid:String(url).split("/").pop().split(".")[0], account_sid:account,
+      direction:"inbound", from:fields.From, to:fields.To, body:"START", date_created:new Date().toUTCString() });
+  };
   const priorRpc = db.rpc;
   db.rpc = async (name,p) => {
-    if (name === "isv_receive_sms") kinds.push(p.p_kind);
+    if (name === "isv_receive_sms" || name === "isv_receive_preference") kinds.push(p.p_kind);
     return priorRpc(name,p);
   };
   ok((await hook.managedSmsWebhook(request({...fields,MessageSid:"SM"+"e".repeat(32),Body:"Baja",OptOutType:"STOP"}))).status===200);
   ok((await hook.managedSmsWebhook(request({...fields,MessageSid:"SM"+"f".repeat(32),Body:"START",OptOutType:"START"}))).status===200);
-  ok(kinds.join(",")==="stop,reply");
+  ok((await hook.managedSmsWebhook(request({...fields,Body:"UNSTOP"}))).status===200);
+  ok((await hook.managedSmsWebhook(request({...fields,Body:"START now"}))).status===200);
+  ok((await hook.managedSmsWebhook(request({...fields,Body:"UNSTOP",OptOutType:"STOP"}))).status===200);
+  ok((await hook.managedSmsWebhook(request({...fields,Body:"REVOKE"}))).status===200);
+  ok((await hook.managedSmsWebhook(request({...fields,Body:"START"},"bad"))).status===403);
+  ok(kinds.join(",")==="stop,start,start,reply,stop,stop" && reads===2);
+  global.fetch = previousFetch;
   db.rpc = priorRpc;
   ok(
     (
@@ -195,7 +209,7 @@ const { fixture } = require("./campaign-audit/harness.cjs");
   let scopedReceipts = 0;
   db.rpc = async (name, params) => {
     ok(params.p_owner === customer.ownerId && params.p_assignment === assignment.id);
-    if (name === "isv_receive_sms") ok(params.p_kind === "stop");
+    if (name === "isv_receive_sms" || name === "isv_receive_preference") ok(params.p_kind === "stop");
     else {
       ok(name === "isv_record_delivery");
       ok(params.p_status === "delivered" && params.p_sid === careFields.MessageSid);
@@ -559,6 +573,9 @@ const { fixture } = require("./campaign-audit/harness.cjs");
     process.env.ALLOW_LIVE_OUTBOUND = "false";
     process.env.MANAGED_SMS_PILOT_ENABLED = "false";
   }
+  await require("./isv/subscriber.cjs")();
+  await require("./isv/provision.cjs")();
+  await require("./isv/team.cjs")();
   console.log(
     JSON.stringify({
       result: "PASS",
@@ -571,3 +588,4 @@ const { fixture } = require("./campaign-audit/harness.cjs");
   console.error(e);
   process.exitCode = 1;
 });
+

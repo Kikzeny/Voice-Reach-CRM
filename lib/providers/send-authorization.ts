@@ -1,3 +1,4 @@
+import { replyEvidence } from "@/lib/messaging/isv/service-reply";
 import { authorizeOwnerServiceRequest } from "@/lib/messaging/owner-sms/service-authorization";
 import { assignmentForOwner } from "@/lib/messaging/isv/service";
 import { assertCanSendChannel } from "@/lib/billing/plan-limits";
@@ -71,7 +72,7 @@ export async function authorizeLiveOutbound(
       .maybeSingle();
     if (error || !contact)
       return ["Contact authorization could not be verified."];
-    if (!request.campaignId.startsWith("automation-")) {
+    if (!replyEvidence(request) && !request.campaignId.startsWith("automation-")) {
       const { data: campaign, error: campaignError } = await supabaseAdmin
         .from("campaigns")
         .select("id, provider, status, live_launched")
@@ -88,7 +89,7 @@ export async function authorizeLiveOutbound(
       )
         return ["This campaign is not authorized for live delivery."];
     }
-    if (!request.campaignId.startsWith("automation-")) {
+    if (!replyEvidence(request) && !request.campaignId.startsWith("automation-")) {
       const recipient = await supabaseAdmin
         .from("campaign_recipients")
         .select("created_at,eligibility_status,delivery_status")
@@ -154,7 +155,11 @@ export async function authorizeLiveOutbound(
     if (consentError) return ["Contact consent could not be verified."];
     const issues = evaluateEligibility({
       ...contact,
-      consent_records: records ?? [],
+      // Existing restrictions take precedence. The claim RPC rechecks the handset
+      // grant inside the same lock as STOP. Never write a general CRM opt-in.
+      consent_records: !records?.length && replyEvidence(request)
+        ? [{status:"Yes",source:"handset_service_v1",consent_date:replyEvidence(request)!.captured,proof_reference:replyEvidence(request)!.proof}]
+        : records ?? [],
     }).issues.filter(
       (issue) =>
         workspace.requireConsentProof ||
@@ -179,10 +184,12 @@ export async function authorizeLiveOutbound(
           ? v.trim().toLowerCase()
           : v.replace(/\D/g, "")
         : "";
-    if (!normalize(actual) || normalize(actual) !== normalize(request.to))
+    if (replyEvidence(request) ? (!actual || normalizeE164(actual)!==request.to) :
+      (!normalize(actual) || normalize(actual) !== normalize(request.to)))
       return ["The destination no longer matches the authorized contact."];
     return [];
   } catch {
     return ["Delivery authorization is temporarily unavailable."];
   }
 }
+
