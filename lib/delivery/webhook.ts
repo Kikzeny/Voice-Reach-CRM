@@ -110,8 +110,10 @@ export function verifyResendSignature(
     Math.abs(now / 1000 - Number(timestamp)) > 300
   )
     return false;
+  const signingKey = Buffer.from(secret, "base64");
+  if (signingKey.length < 16) return false;
   const expected = crypto
-    .createHmac("sha256", Buffer.from(secret, "base64"))
+    .createHmac("sha256", signingKey)
     .update(`${id}.${timestamp}.${body}`)
     .digest();
   return signatures.split(" ").some((part) => {
@@ -201,19 +203,12 @@ export async function processDeliveryWebhook(
   if (lookup.data?.length !== 1)
     return { status: 503, result: "Message correlation pending; retry event" };
   const message = lookup.data[0] as DeliveryMessage;
-  if (nativeVoice && message.channel !== "voicemail")
+  if (
+    (provider === "slybroadcast" && message.channel !== "voicemail") ||
+    (provider === "resend" && message.channel !== "email")
+  )
     return { status: 503, result: "Message correlation pending; retry event" };
   try {
-    const inserted = await insertDeliveryEvent({
-      owner_id: message.owner_id,
-      message_id: message.id,
-      provider,
-      event_key: event.eventKey,
-      event_type: event.type,
-      occurred_at: event.occurredAt,
-      source: "webhook",
-      error_code: event.errorCode,
-    });
     if (event.type === "opt_out" && message.contact_id) {
       const suppression = await supabaseAdmin
         .from("contacts")
@@ -226,6 +221,16 @@ export async function processDeliveryWebhook(
           result: "Suppression update unavailable; retry event",
         };
     }
+    const inserted = await insertDeliveryEvent({
+      owner_id: message.owner_id,
+      message_id: message.id,
+      provider,
+      event_key: event.eventKey,
+      event_type: event.type,
+      occurred_at: event.occurredAt,
+      source: "webhook",
+      error_code: event.errorCode,
+    });
     if (
       inserted &&
       [

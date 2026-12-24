@@ -31,6 +31,23 @@ export const resendProvider: ProviderAdapter = {
       };
     }
 
+    // Without correlated, authenticated receipts, neither delivery evidence
+    // nor complaint suppression can be promised. Fail before any provider call.
+    const callbackKey = Buffer.from(
+      process.env.RESEND_WEBHOOK_SECRET?.replace(/^whsec_/, "") ?? "",
+      "base64",
+    );
+    if (
+      process.env.DELIVERY_EVIDENCE_ENABLED !== "true" ||
+      callbackKey.length < 16
+    ) {
+      return {
+        ok: false,
+        status: "blocked",
+        error: "Verified email delivery callbacks are not configured.",
+      };
+    }
+
     const apiKey = process.env.RESEND_API_KEY?.trim();
     const from = configuredEmailFrom();
 

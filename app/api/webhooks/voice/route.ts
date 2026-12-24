@@ -9,11 +9,12 @@ import { verifyVoiceWebhookRequest } from "@/lib/webhooks/voice-webhook-auth";
 import { NextResponse } from "next/server";
 
 async function handle(request: Request): Promise<NextResponse> {
-  if (evidenceEnabled()) {
-    const result = await processDeliveryWebhook(
-      request,
-      new URL(request.url).searchParams.get("provider") ?? "",
-    );
+  const providerId = new URL(request.url).searchParams.get("provider") ?? "mock";
+  // Never downgrade email or voicemail callbacks to the legacy tag-based
+  // attribution path when evidence is disabled. Provider retries are safer
+  // than accepting an authenticated but uncorrelated delivery disposition.
+  if (evidenceEnabled() || providerId === "resend" || providerId === "slybroadcast") {
+    const result = await processDeliveryWebhook(request, providerId);
     if (result.acknowledgement === "OK")
       return new NextResponse("OK", {
         status: result.status,
@@ -31,9 +32,7 @@ async function handle(request: Request): Promise<NextResponse> {
     });
   }
 
-  const url = new URL(request.url);
-  const providerId = url.searchParams.get("provider") ?? "mock";
-  if (!["twilio", "resend", "slybroadcast"].includes(providerId))
+  if (providerId !== "twilio")
     return apiSuccess({ eventType: "unsupported_provider_ignored" });
   const adapter = getAdapter(providerId);
 
@@ -73,12 +72,7 @@ async function handle(request: Request): Promise<NextResponse> {
       .maybeSingle();
 
     if (recipient) {
-      const channel =
-        event.provider === "resend" || event.provider === "twilio"
-          ? event.provider === "resend"
-            ? "email"
-            : "sms"
-          : "voicemail";
+      const channel = "sms";
 
       await recordEngagementEvent({
         ownerId: recipient.owner_id,

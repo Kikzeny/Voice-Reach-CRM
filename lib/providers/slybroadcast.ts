@@ -105,19 +105,43 @@ export const slybroadcastProvider: ProviderAdapter = {
       c_extref: `${request.campaignId}:${request.recipientId}`,
     });
 
-    const dispoUrl =
-      process.env.SLYBROADCAST_DISPO_URL?.trim() ||
-      (process.env.APP_BASE_URL
-        ? `${process.env.APP_BASE_URL.replace(/\/$/, "")}${process.env.DELIVERY_EVIDENCE_ENABLED === "true" ? "/api/webhooks/delivery/slybroadcast" : "/api/webhooks/voice?provider=slybroadcast"}`
-        : undefined);
-    if (dispoUrl) {
-      const callback = new URL(dispoUrl);
-      if (process.env.VOICE_WEBHOOK_SECRET?.trim())
-        callback.searchParams.set(
-          "token",
-          process.env.VOICE_WEBHOOK_SECRET.trim(),
-        );
+    // Do not submit a paid drop without an exact, authenticated HTTPS
+    // callback on the configured application origin. The callback token may
+    // not be sent to an arbitrary override host.
+    const secret = process.env.VOICE_WEBHOOK_SECRET?.trim();
+    const callbackBlocked = {
+      ok: false,
+      status: "blocked" as const,
+      error: "Verified voicemail delivery callbacks are not configured.",
+    };
+    if (process.env.DELIVERY_EVIDENCE_ENABLED !== "true" || !secret) {
+      return callbackBlocked;
+    }
+    try {
+      const base = new URL(process.env.APP_BASE_URL ?? "");
+      const callback = new URL(
+        process.env.SLYBROADCAST_DISPO_URL?.trim() ||
+          "/api/webhooks/delivery/slybroadcast",
+        base,
+      );
+      const canonical = callback.pathname === "/api/webhooks/delivery/slybroadcast";
+      const compatibility =
+        callback.pathname === "/api/webhooks/voice" &&
+        callback.searchParams.get("provider") === "slybroadcast";
+      if (
+        base.protocol !== "https:" ||
+        callback.protocol !== "https:" ||
+        base.username || base.password ||
+        callback.username || callback.password ||
+        callback.origin !== base.origin ||
+        callback.hash ||
+        !(canonical || compatibility)
+      ) return callbackBlocked;
+      callback.search = canonical ? "" : "?provider=slybroadcast";
+      callback.searchParams.set("token", secret);
       body.set("c_dispo_url", callback.toString());
+    } catch {
+      return callbackBlocked;
     }
 
     try {
