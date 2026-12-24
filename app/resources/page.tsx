@@ -1,9 +1,12 @@
+import { acceleratorConfig } from "@/lib/marketing/accelerator/config";
+import { ACCELERATOR_PATH } from "@/lib/marketing/accelerator/shared";
 import { ResourceSearch } from "@/components/marketing/resource-search";
 import { FEATURE_PAGES } from "@/lib/seo/feature-pages";
 import { JsonLd } from "@/components/marketing/json-ld";
 import { organizationSchema } from "@/lib/seo/schema";
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import {
   CORNERSTONE_ARTICLE_SLUGS,
@@ -45,6 +48,17 @@ export default function ResourcesHubPage() {
             Practice a showing follow-up, compare CRM plans or build a campaign draft.
           </p>
           <ResourceSearch entries={entries} />
+          {acceleratorConfig()?.production ? (
+            <div className="mt-6 rounded-2xl border border-rose-gold/20 bg-ivory p-5 text-left sm:flex sm:items-center sm:justify-between sm:gap-5">
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-ink">Make 2027 your most organized year yet.</h2>
+                <p className="mt-1 text-sm text-slate-text">Get the complimentary Realtor Business Accelerator Kit by email, with the option to receive MyARI tips, resources, and special offers.</p>
+              </div>
+              <Link href={ACCELERATOR_PATH} className="mt-4 inline-flex shrink-0 items-center justify-center rounded-xl bg-[#153e32] px-5 py-3 text-center text-sm font-semibold !text-white hover:bg-[#254e3d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#153e32] sm:mt-0">
+                Get my complimentary kit
+              </Link>
+            </div>
+          ) : null}
           <nav aria-label="Free tools" className="mt-4 flex flex-wrap justify-center gap-3 text-sm font-medium underline">
             <Link href="/resources/real-estate-closing-goals">Commission calculator</Link>
             <Link href="/resources/real-estate-lead-conversion-calculator">Lead calculator</Link>
@@ -61,6 +75,27 @@ export default function ResourcesHubPage() {
           <p className="mt-5 text-sm text-slate-text">
             MyARI was founded by <span id="founder">Kikzeny Cartagena</span>, a bilingual real estate agent in Central Florida.
           </p>
+        </div>
+      </section>
+
+      <section id="realtor-accelerator" aria-labelledby="accelerator-title" className="bg-cream py-8 md:py-10 scroll-mt-24">
+        <div className="landing-shell">
+          <div className="overflow-hidden rounded-2xl border border-rose-gold/20 bg-ivory md:grid md:grid-cols-2 md:items-center">
+            <Image src="/resources/2027-realtor-accelerator/hero.webp" width={1440} height={960}
+              alt="Emerald planner, open notebook and gold house on a warm stone desk"
+              className="h-full w-full object-cover" sizes="(max-width: 767px) 100vw, 50vw" />
+            <div className="p-6 md:p-8">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-rose-gold-deep">Complimentary 2027 planning edition</p>
+              <h2 id="accelerator-title" className="mt-2 font-serif text-[28px] font-semibold text-ink md:text-[34px]">Your best year starts here.</h2>
+              <p className="mt-3 text-[16px] leading-relaxed text-slate-text">The eight-page Realtor Business Accelerator Kit includes a 30-day action plan, seven AI prompts, six follow-up templates, a weekly content plan and a printable productivity scorecard.</p>
+              <p className="mt-3 text-sm text-slate-text">Created by Kikzeny Cartagena, Realtor® and founder of MyARI.</p>
+              <a href="/resources/2027-realtor-accelerator/kit.pdf" download="MyARI_2027_Realtor_Business_Accelerator_Kit.pdf"
+                className="mt-5 inline-flex max-w-full items-center justify-center rounded-xl bg-[#153e32] px-6 py-3 text-center text-sm font-semibold !text-white hover:bg-[#254e3d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#153e32]">
+                Download your complimentary kit (PDF)
+              </a>
+              <p className="mt-3 text-sm text-slate-text">No email address, purchase, or subscription required.</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -136,3 +171,4 @@ export default function ResourcesHubPage() {
     </MarketingShell>
   );
 }
+
