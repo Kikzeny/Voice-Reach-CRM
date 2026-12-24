@@ -49,3 +49,21 @@ test('saved approved branding reaches mortgage context and private signing remai
  assert.equal(signed.length,2);assert.ok(signed[0].startsWith(owner+'/branding/'));assert.ok(signed[1].startsWith('qa-other-owner/branding/'));
  f.actor(null);assert.equal((await settingsRoute.POST(new Request('https://qa/settings',{method:'POST',body:'{}'}),{})).status,401);
 });
+
+test('roster controls never imply invitation delivery or real workspace access',()=>{
+ const read=require('node:fs').readFileSync;
+ const modal=read('components/settings/team-member-modal.tsx','utf8');
+ const invite=read('components/settings/invite-member-modal.tsx','utf8');
+ const page=read('components/pages/stitch/SettingsWorkspacePage.tsx','utf8');
+ assert.doesNotMatch(modal,/onResendInvite|Resend invitation email/);
+ assert.doesNotMatch(page,/onResendInvite|Invitation resent to/);
+ assert.match(modal,/Shared-workspace invitations and sign-in permission changes are not available here/);
+ assert.match(modal,/Roster role/);
+ assert.match(modal,/Roster status/);
+ assert.match(modal,/{isOwner \? <option value="owner">Workspace owner<\/option> : null}/);
+ assert.match(modal,/Remove from roster/);
+ assert.match(invite,/does not send an invitation or grant sign-in access/);
+ assert.match(invite,/Roster role/);
+ assert.match(page,/Roster roles and statuses do not grant or change access/);
+ assert.match(page,/Roster entry removed\. Sign-in access was not changed/);
+});
