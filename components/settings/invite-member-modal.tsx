@@ -93,7 +93,7 @@ export function InviteMemberModal({
             required
           />
         </ModalField>
-        <ModalField label="Role">
+        <ModalField label="Roster role">
           <select
             className={modalInputClass}
             value={role}
