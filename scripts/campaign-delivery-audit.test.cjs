@@ -306,10 +306,15 @@ test("provider payload uses escaped HTML; failures are not recorded as delivery"
   const saved = {
     key: process.env.RESEND_API_KEY,
     from: process.env.RESEND_FROM_EMAIL,
+    evidence: process.env.DELIVERY_EVIDENCE_ENABLED,
+    webhook: process.env.RESEND_WEBHOOK_SECRET,
     fetch: global.fetch,
   };
   process.env.RESEND_API_KEY = "synthetic-unit-key";
   process.env.RESEND_FROM_EMAIL = "agent@example.test";
+  process.env.DELIVERY_EVIDENCE_ENABLED = "true";
+  process.env.RESEND_WEBHOOK_SECRET =
+    "whsec_" + Buffer.from("synthetic-campaign-webhook-secret").toString("base64");
   let payload;
   global.fetch = async (_url, options) => {
     payload = JSON.parse(options.body);
@@ -318,7 +323,7 @@ test("provider payload uses escaped HTML; failures are not recorded as delivery"
     });
   };
   try {
-    await provider.send({
+    const result = await provider.send({
       channel: "email",
       to: "jordan@example.test",
       body: "Hello <script>alert(1)</script> & welcome",
@@ -327,6 +332,7 @@ test("provider payload uses escaped HTML; failures are not recorded as delivery"
       recipientId: id(4),
       idempotencyKey: "fixture-step-id",
     });
+    assert.equal(result.ok, true);
     assert.ok(payload.html.includes("&lt;script&gt;"));
     assert.equal(payload.text, "Hello <script>alert(1)</script> & welcome");
   } finally {
@@ -335,6 +341,10 @@ test("provider payload uses escaped HTML; failures are not recorded as delivery"
     else process.env.RESEND_API_KEY = saved.key;
     if (saved.from === undefined) delete process.env.RESEND_FROM_EMAIL;
     else process.env.RESEND_FROM_EMAIL = saved.from;
+    if (saved.evidence === undefined) delete process.env.DELIVERY_EVIDENCE_ENABLED;
+    else process.env.DELIVERY_EVIDENCE_ENABLED = saved.evidence;
+    if (saved.webhook === undefined) delete process.env.RESEND_WEBHOOK_SECRET;
+    else process.env.RESEND_WEBHOOK_SECRET = saved.webhook;
   }
 });
 test("webhook dedup distinguishes lifecycle events for the same provider message", async () => {
@@ -448,5 +458,73 @@ test("provider failures do not turn into automatic retries or fabricated deliver
 test('skipped outreach never counts as a completed sequence',()=>{const f=fixture();const metric=f.load('lib/campaigns/library-data.ts').performanceSummary({campaign:{provider:'live'},steps:[{id:'one'}],recipients:[{id:'r'}],runs:[{id:'run',step_id:'one',recipient_id:'r',status:'skipped'}],engagement:[]});assert.equal(metric.completed,0);});
 test('a concurrently running predecessor defers the next outreach step',async()=>{const f=fixture();f.seed();const first=f.tables.campaign_steps[0],rec=f.tables.campaign_recipients[0];f.tables.campaign_step_runs[0].status='running';const second={...first,id:id(30),step_order:2};f.tables.campaign_steps.push(second);f.tables.campaign_step_runs.push({...f.tables.campaign_step_runs[0],id:id(31),step_id:second.id,campaign_steps:second,status:'scheduled'});await f.load('lib/campaigns/engine.ts').runDueStepRuns({ownerId:owner,campaignId:id(1)});assert.equal(f.payloads.length,0);assert.equal(f.tables.campaign_step_runs[1].status,'scheduled');});
 test('final live authorization rechecks pause state rather than trusting a worker cache',async()=>{const f=fixture();f.tables.contacts.push(structuredClone(f.contact));f.tables.consent_records.push(...structuredClone(f.contact.consent_records));f.tables.campaigns.push({id:id(1),owner_id:owner,provider:'live',status:'sending',live_launched:false});const saved=process.env.ALLOW_LIVE_OUTBOUND;process.env.ALLOW_LIVE_OUTBOUND='true';try{const issues=await f.load('lib/providers/send-authorization.ts').authorizeLiveOutbound({ownerId:owner,contactId:id(2),campaignId:id(1),recipientId:id(4),channel:'sms',to:f.contact.phone});assert.ok(issues.length);}finally{if(saved===undefined)delete process.env.ALLOW_LIVE_OUTBOUND;else process.env.ALLOW_LIVE_OUTBOUND=saved;}});
-test('authenticated delivery events update accurate status and do not suppress later lifecycle events',async()=>{const f=fixture();f.seed();f.stubs['@/lib/providers/registry'].getAdapter=()=>f.load('lib/providers/resend.ts').resendProvider;const old=process.env.VOICE_WEBHOOK_SECRET;process.env.VOICE_WEBHOOK_SECRET='synthetic-webhook-secret';try{const route=f.load('app/api/webhooks/voice/route.ts');const call=type=>route.POST(new Request('https://qa.example.test/api/webhooks/voice?provider=resend',{method:'POST',headers:{'content-type':'application/json','x-voice-webhook-secret':'synthetic-webhook-secret'},body:JSON.stringify({type,data:{email_id:'message-1',tags:[{name:'campaign_id',value:id(1)},{name:'recipient_id',value:id(4)}]}})}),{});assert.equal((await call('email.delivered')).status,200);assert.equal(f.tables.campaign_recipients[0].delivery_status,'delivered');await call('email.opened');await call('email.opened');assert.equal(f.engagement.length,2);await call('email.failed');assert.equal(f.tables.campaign_recipients[0].delivery_status,'failed');await call('email.sent');assert.equal(f.engagement.length,3);}finally{if(old===undefined)delete process.env.VOICE_WEBHOOK_SECRET;else process.env.VOICE_WEBHOOK_SECRET=old;}});
+test("authenticated delivery events retain accurate lifecycle evidence and do not suppress later events", async () => {
+  const f = fixture();
+  f.seed();
+  const crypto = require("node:crypto");
+  const secret = "synthetic-campaign-webhook-secret";
+  const old = {
+    RESEND_WEBHOOK_SECRET: process.env.RESEND_WEBHOOK_SECRET,
+    DELIVERY_EVIDENCE_ENABLED: process.env.DELIVERY_EVIDENCE_ENABLED,
+  };
+  process.env.RESEND_WEBHOOK_SECRET = "whsec_" + Buffer.from(secret).toString("base64");
+  process.env.DELIVERY_EVIDENCE_ENABLED = "true";
+  f.tables.outbound_messages.push({
+    id: id(100),
+    owner_id: owner,
+    campaign_id: id(1),
+    contact_id: id(2),
+    recipient_id: id(4),
+    channel: "email",
+    provider: "resend",
+    provider_message_id: "message-1",
+    submission_status: "accepted",
+  });
+  try {
+    const route = f.load("app/api/webhooks/voice/route.ts");
+    const call = (type) => {
+      const body = JSON.stringify({
+        type,
+        data: {
+          email_id: "message-1",
+          // Tags are descriptive only, never trusted for attribution.
+          tags: { campaign_id: "foreign-campaign", recipient_id: "foreign-recipient" },
+        },
+      });
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const eventId = `synthetic-${type}`;
+      const signature = crypto.createHmac("sha256", Buffer.from(secret))
+        .update(`${eventId}.${timestamp}.${body}`).digest("base64");
+      return route.POST(new Request("https://qa.example.test/api/webhooks/voice?provider=resend", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "svix-id": eventId,
+          "svix-timestamp": timestamp,
+          "svix-signature": `v1,${signature}`,
+        },
+        body,
+      }), {});
+    };
+    assert.equal((await call("email.delivered")).status, 200);
+    assert.equal((await call("email.opened")).status, 200);
+    assert.equal((await call("email.opened")).status, 200);
+    assert.equal(f.engagement.length, 2);
+    assert.equal((await call("email.failed")).status, 200);
+    assert.equal((await call("email.sent")).status, 200);
+    assert.equal(f.engagement.length, 3);
+    assert.deepEqual(f.tables.outbound_delivery_events.map(event => event.event_type),
+      ["delivered", "opened", "failed", "sent"]);
+    assert.ok(f.tables.outbound_delivery_events.every(event =>
+      event.owner_id === owner && event.message_id === id(100)));
+    assert.ok(f.engagement.every(event =>
+      event.ownerId === owner && event.campaignId === id(1)));
+    assert.equal(f.tables.provider_webhooks.length, 0);
+    assert.equal(f.payloads.length, 0);
+  } finally {
+    for (const [key, value] of Object.entries(old))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
+});
 test('signed inbound SMS without required account/receiver mapping fails closed',async()=>{const f=fixture();f.seed();const old=process.env.TWILIO_AUTH_TOKEN;process.env.TWILIO_AUTH_TOKEN='synthetic';try{const raw={From:f.contact.phone,To:'+15555550999',Body:'STOP',MessageSid:'SM-1'};const url='https://qa.example.test/api/webhooks/twilio/sms';f.stubs['@/lib/webhooks/twilio-signature']={twilioWebhookPublicUrl:()=>url,validateTwilioSignature:()=>true};const route=f.load('app/api/webhooks/twilio/sms/route.ts');const response=await route.POST(new Request(url,{method:'POST',body:new URLSearchParams(raw)}));assert.equal(response.status,400);assert.equal(f.engagement.length,0);assert.equal(f.tables.contacts[0].dnc,false);}finally{if(old===undefined)delete process.env.TWILIO_AUTH_TOKEN;else process.env.TWILIO_AUTH_TOKEN=old;}});

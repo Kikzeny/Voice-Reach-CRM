@@ -232,6 +232,78 @@ test("native Resend signatures are timestamp bounded, body bound, and lifecycle-
     "2026-10-23T10:15:00.000Z",
   );
 });
+test("compatibility callbacks cannot bypass provider authentication or correlated evidence even when the rollout flag is disabled", async () => {
+  const f = setup();
+  const post = f.load("app/api/webhooks/voice/route.ts").POST;
+  const originalFlag = process.env.DELIVERY_EVIDENCE_ENABLED;
+  const originalSecret = process.env.RESEND_WEBHOOK_SECRET;
+  const stored = f.tables.outbound_messages[0];
+  stored.provider = "resend";
+  stored.channel = "email";
+  stored.provider_message_id = "email-correlated";
+  const raw = {
+    type: "email.delivered",
+    data: {
+      email_id: "email-correlated",
+      tags: { campaign_id: "foreign-campaign", recipient_id: "foreign-recipient" },
+    },
+  };
+  const body = JSON.stringify(raw);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const eventId = "email-compat-event";
+  const signature = crypto.createHmac("sha256", Buffer.from("synthetic-resend-secret"))
+    .update(`${eventId}.${timestamp}.${body}`).digest("base64");
+  const resend = (signed) => new Request(
+    "https://qa.example.test/api/webhooks/voice?provider=resend&token=synthetic-voice-secret", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(signed ? { "svix-id": eventId, "svix-timestamp": timestamp, "svix-signature": `v1,${signature}` } : {}),
+      },
+      body,
+    });
+  const voice = (token) => new Request(
+    `https://qa.example.test/api/webhooks/voice?provider=slybroadcast&token=${token}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionid: "1234567890", status: "delivered", extref: "foreign:recipient" }),
+    });
+  try {
+    process.env.DELIVERY_EVIDENCE_ENABLED = "false";
+    assert.equal((await post(resend(false))).status, 401);
+    assert.equal((await post(resend(true))).status, 503);
+    assert.equal((await post(voice("incorrect"))).status, 401);
+    assert.equal((await post(voice("synthetic-voice-secret"))).status, 503);
+    assert.equal(f.tables.provider_webhooks.length, 0);
+    assert.equal(f.engagement.length, 0);
+    process.env.DELIVERY_EVIDENCE_ENABLED = "true";
+    assert.equal((await post(resend(false))).status, 401);
+    stored.channel = "voicemail";
+    assert.equal((await post(resend(true))).status, 503);
+    stored.channel = "email";
+    assert.equal((await post(resend(true))).status, 200);
+    assert.equal((await post(resend(true))).status, 200);
+    assert.equal(f.tables.outbound_delivery_events.length, 1);
+    assert.equal(f.tables.outbound_delivery_events[0].owner_id, f.owner);
+    assert.equal(f.engagement.length, 1);
+    assert.equal(f.engagement[0].ownerId, f.owner);
+    assert.equal(f.engagement[0].campaignId, f.id(1));
+    process.env.RESEND_WEBHOOK_SECRET = "whsec_!!!";
+    const emptySignature = crypto.createHmac("sha256", Buffer.alloc(0))
+      .update(`${eventId}.${timestamp}.${body}`).digest("base64");
+    const malformedSecretRequest = resend(true);
+    malformedSecretRequest.headers.set("svix-signature", `v1,${emptySignature}`);
+    assert.equal((await post(malformedSecretRequest)).status, 401);
+    stored.provider = "slybroadcast";
+    stored.provider_message_id = "1234567890";
+    assert.equal((await post(voice("synthetic-voice-secret"))).status, 503);
+    assert.equal(f.tables.outbound_delivery_events.length, 1);
+    assert.equal(f.payloads.length, 0);
+  } finally {
+    process.env.DELIVERY_EVIDENCE_ENABLED = originalFlag;
+    process.env.RESEND_WEBHOOK_SECRET = originalSecret;
+  }
+});
 test("voicemail requires authentication and never treats ambiguous completed disposition as delivered", async () => {
   const f = setup(),
     handle = f.load("lib/delivery/webhook.ts").processDeliveryWebhook;
@@ -253,6 +325,69 @@ test("voicemail requires authentication and never treats ambiguous completed dis
     200,
   );
   assert.equal(f.tables.outbound_delivery_events.length, 0);
+});
+test("documented Slybroadcast raw dispositions return exact OK only after authenticated correlation and persistence", async () => {
+  const f = setup();
+  const mod = f.load("app/api/webhooks/delivery/[provider]/route.ts");
+  const compat = f.load("app/api/webhooks/voice/route.ts");
+  const session = "1234567890";
+  const failureSession = "1234567891";
+  f.tables.outbound_messages[0].provider = "slybroadcast";
+  f.tables.outbound_messages[0].channel = "voicemail";
+  f.tables.outbound_messages[0].provider_message_id = session;
+  f.tables.outbound_messages.push({
+    ...f.tables.outbound_messages[0],
+    id: f.id(102),
+    logical_key: "second",
+    provider_message_id: failureSession,
+  });
+  const body = (reference = session, status = "OK", reason = "") =>
+    '"' + reference + '"|"5550100000"|"' + status + '"|"' + reason + '"|"2026-12-22 11:15:00"|"synthetic-carrier"';
+  const request = (payload, token = "synthetic-voice-secret", legacy = false) =>
+    new Request(
+      "https://qa.example.test/api/webhooks/" + (legacy ? "voice?provider=slybroadcast&" : "delivery/slybroadcast?") + "token=" + token,
+      { method: "POST", headers: { "content-type": "text/plain" }, body: payload },
+    );
+  const post = (payload, token) =>
+    mod.POST(request(payload, token), { params: Promise.resolve({ provider: "slybroadcast" }) });
+  assert.equal((await post(body(), "bad")).status, 401);
+  const originalSecret = process.env.VOICE_WEBHOOK_SECRET;
+  const originalGate = process.env.DELIVERY_EVIDENCE_ENABLED;
+  try {
+    delete process.env.VOICE_WEBHOOK_SECRET;
+    assert.equal((await post(body())).status, 401);
+    process.env.VOICE_WEBHOOK_SECRET = originalSecret;
+    process.env.DELIVERY_EVIDENCE_ENABLED = "false";
+    assert.equal((await post(body())).status, 503);
+  } finally {
+    process.env.VOICE_WEBHOOK_SECRET = originalSecret;
+    process.env.DELIVERY_EVIDENCE_ENABLED = originalGate;
+  }
+  assert.equal((await post(body(session, "completed"))).status, 400);
+  assert.equal((await post(body().replace('"5550100000"', '5550100000'))).status, 400);
+  assert.equal((await post(body("1234567899"))).status, 503);
+  assert.equal(f.tables.outbound_delivery_events.length, 0);
+  f.fail("outbound_delivery_events");
+  const failed = await post(body());
+  assert.equal(failed.status, 503);
+  assert.notEqual(await failed.text(), "OK");
+  f.fail(null);
+  const accepted = await post(body());
+  assert.equal(accepted.status, 200);
+  assert.match(accepted.headers.get("content-type"), /^text\/plain/);
+  assert.equal(await accepted.text(), "OK");
+  const duplicate = await compat.POST(request(body(), undefined, true));
+  assert.equal(duplicate.status, 200);
+  assert.equal(await duplicate.text(), "OK");
+  const failure = await post(body(failureSession, "Failure", "Synthetic failure"));
+  assert.equal(failure.status, 200);
+  assert.equal(await failure.text(), "OK");
+  assert.deepEqual(f.tables.outbound_delivery_events.map(r => r.event_type), ["delivered", "failed"]);
+  assert.ok(f.tables.outbound_delivery_events.every(r => r.owner_id === f.owner && r.occurred_at === null));
+  assert.ok(!JSON.stringify(f.tables.outbound_delivery_events).includes("5550100000"));
+  assert.ok(!JSON.stringify(f.tables.outbound_delivery_events).includes("Synthetic failure"));
+  assert.equal(f.engagement.length, 2);
+  assert.equal(f.payloads.length, 0);
 });
 test("complaint suppression is owner scoped and safely repeated on webhook replay", async () => {
   const f = setup(),
@@ -286,6 +421,11 @@ test("complaint suppression is owner scoped and safely repeated on webhook repla
       },
       body,
     });
+  f.fail("contacts");
+  assert.equal((await handle(request(), "resend")).status, 503);
+  assert.equal(f.tables.outbound_delivery_events.length, 0);
+  assert.equal(f.engagement.length, 0);
+  f.fail(null);
   assert.equal((await handle(request(), "resend")).status, 200);
   assert.equal((await handle(request(), "resend")).status, 200);
   assert.equal(f.tables.contacts[0].dnc, true);
@@ -472,4 +612,186 @@ test("reconciliation API requires authentication, explicit confirmation, and ena
   assert.equal((await post(request(true))).status, 401);
   assert.equal(f.tables.provider_sync_runs.length, 0);
   assert.equal(f.payloads.length, 0);
+});
+
+test("Slybroadcast accepts only a documented one-drop receipt and holds ambiguous outcomes without charging or retrying", async () => {
+  const f = setup();
+  const fields = {
+    SLYBROADCAST_USERNAME: "synthetic-rvm-user",
+    SLYBROADCAST_PASSWORD: "synthetic-rvm-password",
+    SLYBROADCAST_CALLER_ID: "+1 (555) 555-0199",
+    SLYBROADCAST_DISPO_URL: "",
+  };
+  const old = Object.fromEntries(Object.keys(fields).map(k => [k, process.env[k]]));
+  const calls = [];
+  let reply = "OK session_id=1234567890 number of phone=1";
+  let httpStatus = 200;
+  let transportFailure = false;
+  f.stubs["@/lib/billing/internal/service"] = { internalPaidActivityIssue: async () => null };
+  f.stubs["@/lib/billing/internal/execution"] = {
+    internalProviderFetch: async (_url, init, contract) => {
+      calls.push({ body: new URLSearchParams(init.body), signal: init.signal, contract });
+      if (transportFailure) throw new Error("Synthetic transport timeout");
+      return new Response(reply, { status: httpStatus });
+    },
+  };
+  const request = {
+    ownerId: f.owner,
+    contactId: f.contact.id,
+    channel: "voicemail",
+    to: "+1 (555) 555-0123",
+    audioUrl: "https://media.example.test/synthetic.wav",
+    campaignId: f.id(1),
+    recipientId: f.id(2),
+    idempotencyKey: "synthetic-one-drop",
+  };
+  try {
+    Object.assign(process.env, fields);
+    const adapter = f.load("lib/providers/slybroadcast.ts").slybroadcastProvider;
+    for (const to of ["555-555-0123 ext 4", "155555501234", "555-555-0199", "5555550123,5555550124"]) {
+      const before = calls.length;
+      const result = await adapter.send({ ...request, to });
+      assert.equal(result.ok, false);
+      assert.equal(result.status, "blocked");
+      assert.equal(calls.length, before);
+    }
+    const accepted = await adapter.send(request);
+    assert.equal(accepted.ok, true);
+    assert.equal(accepted.status, "queued");
+    assert.equal(accepted.providerMessageId, "1234567890");
+    assert.equal(calls[0].body.get("c_phone"), "5555550123");
+    assert.equal(calls[0].body.get("c_callerID"), "5555550199");
+    assert.equal(calls[0].contract.units, 1);
+    assert.equal(calls[0].contract.kind, "voicemail");
+    assert.ok(calls[0].signal instanceof AbortSignal);
+    for (const ambiguous of [
+      "NOT OK session_id=1234567890 number of phone=1",
+      "ERROR session_id=1234567890",
+      "OK session_id=1234567890 number of phone=2",
+      "OK session_id=1234567890 number of phone=10",
+      "OK session_id=0 number of phone=1",
+      "OK number of phone=1",
+      "session id unknown",
+      "OK session_id=1234567890 number of phone=1 unexpected text",
+      "",
+    ]) {
+      reply = ambiguous;
+      const result = await adapter.send(request);
+      assert.equal(result.ok, false);
+      assert.equal(result.status, "blocked");
+      assert.equal(result.uncertain, true);
+      assert.equal(result.providerMessageId, undefined);
+      assert.equal(result.rawResponse, undefined);
+    }
+    reply = "OK session_id=1234567890 number of phone=1";
+    httpStatus = 503;
+    assert.equal((await adapter.send(request)).uncertain, true);
+    httpStatus = 200;
+    transportFailure = true;
+    const timedOut = await adapter.send(request);
+    assert.equal(timedOut.ok, false);
+    assert.equal(timedOut.status, "blocked");
+    assert.equal(timedOut.uncertain, true);
+  
+    const store = f.load("lib/delivery/store.ts");
+    const messageId = await store.beginMessage(request, "slybroadcast");
+    await store.finishMessage(messageId, request, "slybroadcast", timedOut);
+    assert.equal(f.tables.outbound_messages.find(m => m.id === messageId).submission_status, "unknown");
+    assert.equal(f.tables.outbound_delivery_events.at(-1).event_type, "submitted");
+    f.tables.campaign_recipients.push({
+      id: request.recipientId,
+      owner_id: f.owner,
+      delivery_status: timedOut.status,
+    });
+    const lock = f.load("lib/campaigns/recipient-delivery-lock.ts");
+    assert.equal(await lock.claimRecipientForOutboundSend(request.recipientId, f.owner), false);
+    assert.equal(f.payloads.length, 0);
+  } finally {
+    for (const [k, v] of Object.entries(old))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+  }
+});
+
+
+test("email and voicemail providers block before transport when authenticated correlation is not configured", async () => {
+  const f = setup();
+  const fields = {
+    RESEND_API_KEY: "synthetic-resend-key",
+    RESEND_FROM_EMAIL: "example@example.test",
+    SLYBROADCAST_USERNAME: "synthetic-rvm-user",
+    SLYBROADCAST_PASSWORD: "synthetic-rvm-password",
+    SLYBROADCAST_CALLER_ID: "+1 (555) 555-0199",
+    SLYBROADCAST_DISPO_URL: "",
+    DELIVERY_EVIDENCE_ENABLED: "true",
+    RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from("synthetic-resend-secret").toString("base64"),
+    VOICE_WEBHOOK_SECRET: "synthetic-voice-secret",
+    APP_BASE_URL: "https://qa.example.test",
+  };
+  const old = Object.fromEntries(Object.keys(fields).map(k => [k, process.env[k]]));
+  const calls = [];
+  f.stubs["@/lib/billing/internal/service"] = { internalPaidActivityIssue: async () => null };
+  f.stubs["@/lib/billing/internal/execution"] = {
+    internalProviderFetch: async (url, init) => {
+      calls.push({ url, body: init.body });
+      return url.includes("resend")
+        ? Response.json({ id: "synthetic-email-id" })
+        : new Response("OK session_id=1234567890 number of phone=1");
+    },
+  };
+  const request = {
+    ownerId: f.owner,
+    contactId: f.contact.id,
+    campaignId: f.id(1),
+    recipientId: f.id(2),
+  };
+  const emailRequest = { ...request, channel: "email", to: "jordan@example.test", body: "Synthetic test" };
+  const voiceRequest = { ...request, channel: "voicemail", to: "+15555550123", audioUrl: "https://media.example.test/test.wav" };
+  try {
+    Object.assign(process.env, fields);
+    const email = f.load("lib/providers/resend.ts").resendProvider;
+    const voice = f.load("lib/providers/slybroadcast.ts").slybroadcastProvider;
+    process.env.DELIVERY_EVIDENCE_ENABLED = "false";
+    assert.equal((await email.send(emailRequest)).status, "blocked");
+    assert.equal((await voice.send(voiceRequest)).status, "blocked");
+    process.env.DELIVERY_EVIDENCE_ENABLED = "true";
+    process.env.RESEND_WEBHOOK_SECRET = "whsec_!!!";
+    assert.equal((await email.send(emailRequest)).status, "blocked");
+    process.env.RESEND_WEBHOOK_SECRET = fields.RESEND_WEBHOOK_SECRET;
+    process.env.VOICE_WEBHOOK_SECRET = "";
+    assert.equal((await voice.send(voiceRequest)).status, "blocked");
+    process.env.VOICE_WEBHOOK_SECRET = fields.VOICE_WEBHOOK_SECRET;
+    for (const override of [
+      "https://foreign.example.test/api/webhooks/delivery/slybroadcast",
+      "http://qa.example.test/api/webhooks/delivery/slybroadcast",
+      "https://user@qa.example.test/api/webhooks/delivery/slybroadcast",
+      "https://qa.example.test/wrong-path",
+      "https://qa.example.test/api/webhooks/voice?provider=resend",
+      "https://qa.example.test/api/webhooks/delivery/slybroadcast#unsafe",
+    ]) {
+      process.env.SLYBROADCAST_DISPO_URL = override;
+      assert.equal((await voice.send(voiceRequest)).status, "blocked");
+    }
+    assert.equal(calls.length, 0);
+    assert.equal((await email.send(emailRequest)).ok, true);
+    process.env.SLYBROADCAST_DISPO_URL = "https://qa.example.test/api/webhooks/voice?provider=slybroadcast&token=old&irrelevant=remove";
+    assert.equal((await voice.send(voiceRequest)).ok, true);
+    const compatibility = new URL(new URLSearchParams(calls[1].body).get("c_dispo_url"));
+    assert.equal(compatibility.origin, fields.APP_BASE_URL);
+    assert.equal(compatibility.searchParams.get("provider"), "slybroadcast");
+    assert.equal(compatibility.searchParams.get("token"), fields.VOICE_WEBHOOK_SECRET);
+    assert.equal(compatibility.searchParams.size, 2);
+    process.env.SLYBROADCAST_DISPO_URL = "";
+    assert.equal((await voice.send(voiceRequest)).ok, true);
+    const canonical = new URL(new URLSearchParams(calls[2].body).get("c_dispo_url"));
+    assert.equal(canonical.pathname, "/api/webhooks/delivery/slybroadcast");
+    assert.equal(canonical.searchParams.get("token"), fields.VOICE_WEBHOOK_SECRET);
+    assert.equal(canonical.searchParams.size, 1);
+    assert.equal(calls.length, 3);
+    assert.equal(f.payloads.length, 0);
+  } finally {
+    for (const [k, v] of Object.entries(old))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+  }
 });

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),{fixture}=require('./campaign-audit/harness.cjs');
-(async()=>{const f=fixture(),owner='user_3K3RSKGuUrGj35waMWovWke7S9K';let calls=0,reserves=0,settles=[],seen=new Set(),fail=false,replyStatus=200;const original=global.fetch;let checks=0;
+(async()=>{const f=fixture(),owner='user_3K3RSKGuUrGj35waMWovWke7S9K';let calls=0,reserves=0,settles=[],seen=new Set(),fail=false,replyStatus=200;const original=global.fetch;const callbackEnv={DELIVERY_EVIDENCE_ENABLED:process.env.DELIVERY_EVIDENCE_ENABLED,RESEND_WEBHOOK_SECRET:process.env.RESEND_WEBHOOK_SECRET};let checks=0;
 f.stubs['@/lib/billing/internal/service']={hasInternalAccess:async id=>id===owner};
 f.stubs['@/lib/supabaseAdmin'].supabaseAdmin.rpc=async(name,args)=>{if(name==='internal_account_reserve_boundary'){reserves++;if(seen.has(args.p_key))return {data:{fresh:false},error:null};seen.add(args.p_key);return {data:{fresh:true,id:args.p_key},error:null};}if(name==='internal_account_settle'){settles.push(args.p_outcome);return {error:null};}throw Error('unexpected RPC');};
 global.fetch=async()=>{calls++;if(fail)throw Error('synthetic timeout');return new Response('{}',{status:replyStatus});};
@@ -20,10 +20,11 @@ try{
  await assert.rejects(()=>send('https://api.resend.com/emails',{method:'POST',body:JSON.stringify({to:['one@example.test','two@example.test']})},{ownerId:owner,operationKey:'bulk-denied',kind:'email',units:1,contract:'resend:email-single-recipient-v1'}),/one recipient/);assert.equal(calls,3);checks++;
  replyStatus=503;await context(owner,'upstream-uncertain',async()=>{await send(url,body);await assert.rejects(()=>send(url,body),/uncertain/);});assert.equal(calls,4);assert.equal(settles.at(-1),'unknown');checks++;
  replyStatus=200;process.env.RESEND_API_KEY='synthetic-placeholder';process.env.RESEND_FROM_EMAIL='sender@example.test';
+ process.env.DELIVERY_EVIDENCE_ENABLED='true';process.env.RESEND_WEBHOOK_SECRET='whsec_'+Buffer.from('synthetic-internal-webhook-secret').toString('base64');
  const adapter=f.load('lib/providers/resend').resendProvider;
  await adapter.send({ownerId:owner,idempotencyKey:'adapter-one',channel:'email',to:'recipient@example.test',body:'SYNTHETIC ONLY',subject:'Synthetic',campaignId:'synthetic',recipientId:'synthetic'});
  assert.equal(calls,5);assert.equal(settles.at(-1),'committed');checks++;
  const request=()=>new Request('https://preview.example/api/ai/generate',{method:'POST',body:'{"subject":"synthetic"}'});assert.equal(await stableInternalOperation(request()),await stableInternalOperation(request()));checks++;
  await assert.rejects(()=>stableInternalOperation(new Request('https://preview.example/api/ai/generate',{method:'POST',body:'a'.repeat(70000)})),/explicit operation key/);checks++;
  console.log(JSON.stringify({result:'PASS',checks,scope:'Actual paid HTTP boundary; all HTTP mocked. Reserve-before-fetch, disabled flags, scoped payload bounds, ordinary unchanged, duplicate retries, uncertain holds, owner isolation and stable intent keys.'}));
-}finally{global.fetch=original;delete process.env.INTERNAL_ACCOUNT_PAID_EXECUTION_ENABLED;}})().catch(e=>{console.error(e);process.exitCode=1});
+}finally{global.fetch=original;delete process.env.INTERNAL_ACCOUNT_PAID_EXECUTION_ENABLED;for(const [key,value] of Object.entries(callbackEnv)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}})().catch(e=>{console.error(e);process.exitCode=1});

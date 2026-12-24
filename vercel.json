@@ -29,7 +29,8 @@
       "fix/newsletter-studio-entry": false,
       "fix/newsletter-draft-recovery": false,
       "feat/owner-sms-confirmation-staging": false,
-      "fix/owner-sms-readiness": false
+      "fix/owner-sms-readiness": false,
+      "fix/slybroadcast-native-callback": false
     }
   },
   "crons": [

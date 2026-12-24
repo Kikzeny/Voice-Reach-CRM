@@ -7,6 +7,11 @@ export async function POST(
   const { provider } = await context.params;
   try {
     const result = await processDeliveryWebhook(request, provider);
+    if (result.acknowledgement === "OK")
+      return new NextResponse("OK", {
+        status: result.status,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
     return NextResponse.json(
       { result: result.result },
       { status: result.status },
