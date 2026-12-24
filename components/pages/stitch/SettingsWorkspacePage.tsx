@@ -1226,11 +1226,10 @@ function SettingsSession() {
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="font-serif text-[22px] font-semibold text-ink">
-                    Team management
+                    Team roster
                   </h2>
                   <p className="text-[14px] text-slate-text">
-                    Roles, permissions, and member status for{" "}
-                    {settings.workspace.name}.
+                    Collaborator records for {settings.workspace.name}. Roster roles and statuses do not grant or change access. Shared-workspace invitations are not available here.
                   </p>
                 </div>
                 <button
@@ -1247,8 +1246,8 @@ function SettingsSession() {
                   <thead>
                     <tr className="border-b border-outline-variant/15 text-[11px] font-semibold uppercase tracking-wider text-taupe">
                       <th className="pb-3 pr-4">User</th>
-                      <th className="pb-3 pr-4">Role</th>
-                      <th className="pb-3 pr-4">Status</th>
+                      <th className="pb-3 pr-4">Roster role</th>
+                      <th className="pb-3 pr-4">Roster status</th>
                       <th className="pb-3 pr-4">Last active</th>
                       <th className="pb-3 text-right">Action</th>
                     </tr>
@@ -1474,7 +1473,7 @@ function SettingsSession() {
         <div className="space-y-6 lg:col-span-4">
           <LuxuryCard padding="lg">
             <h3 className="mb-4 font-serif text-[20px] font-semibold text-ink">
-              Workspace team
+              Workspace roster
             </h3>
             <div className="mb-4 flex -space-x-3">
               {settings.team.slice(0, 3).map((m) =>
@@ -1504,17 +1503,16 @@ function SettingsSession() {
             </div>
             <p className="mb-4 text-[14px] text-slate-text">
               {settings.team.filter((m) => m.status === "active").length} active
-              members in <strong>{settings.workspace.name}</strong>.
+              roster entries in <strong>{settings.workspace.name}</strong>.
             </p>
             <button
               type="button"
               onClick={() => {
                 setTab("team");
-                setInviteOpen(true);
               }}
               className="w-full rounded-full border border-outline-variant/30 py-3 text-[14px] font-medium text-ink hover:bg-champagne"
             >
-              Manage team
+              Manage roster
             </button>
           </LuxuryCard>
 
@@ -1710,10 +1708,7 @@ function SettingsSession() {
         }}
         onRemove={(id) => {
           update({ team: settings.team.filter((m) => m.id !== id) });
-          showToast("Member removed");
-        }}
-        onResendInvite={(member) => {
-          showToast(`Invitation resent to ${member.email}`);
+          showToast("Roster entry removed. Sign-in access was not changed.");
         }}
       />
     </div>
