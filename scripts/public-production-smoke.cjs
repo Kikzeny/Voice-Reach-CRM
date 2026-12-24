@@ -61,6 +61,24 @@ const { fixture } = require("./campaign-audit/harness.cjs");
       assert.ok(/rel="canonical"/.test(html), `Canonical: ${route}`);
       results.push({ route, status: response.status, h1: 1, canonical: true });
     }
+    // The public, download-only Accelerator must never depend on marketing consent or a provider.
+    const acceleratorResource = await fetch(`http://127.0.0.1:${port}/resources`);
+    const acceleratorHtml = await acceleratorResource.text();
+    assert.equal(acceleratorResource.status, 200);
+    assert.ok(acceleratorHtml.includes('id="realtor-accelerator"'), "Accelerator resource anchor");
+    assert.ok(acceleratorHtml.includes('href="/resources/2027-realtor-accelerator/kit.pdf"'), "Direct kit download");
+    assert.ok(acceleratorHtml.includes("No email address, purchase, or subscription required."), "Ungated download copy");
+    const kitResponse = await fetch(`http://127.0.0.1:${port}/resources/2027-realtor-accelerator/kit.pdf`);
+    assert.equal(kitResponse.status, 200, "Kit PDF HTTP 200");
+    assert.match(kitResponse.headers.get("content-type") || "", /application\/pdf/i);
+    const kitBytes = Buffer.from(await kitResponse.arrayBuffer());
+    assert.equal(kitBytes.subarray(0, 5).toString(), "%PDF-");
+    assert.equal(require("node:crypto").createHash("sha256").update(kitBytes).digest("hex"),
+      "d9306220426153bd5ad8850ea0e45df3d64246923a329dd024982d020524b92c", "Exact approved kit");
+    const artResponse = await fetch(`http://127.0.0.1:${port}/resources/2027-realtor-accelerator/hero.webp`);
+    assert.equal(artResponse.status, 200, "Artwork HTTP 200");
+    assert.match(artResponse.headers.get("content-type") || "", /image\/webp/i);
+    console.log("Accelerator public anchor, exact ungated PDF, and artwork verified.");
     for (const route of ["/sitemap.xml", "/robots.txt"])
       assert.equal(
         (await fetch(`http://127.0.0.1:${port}${route}`)).status,
