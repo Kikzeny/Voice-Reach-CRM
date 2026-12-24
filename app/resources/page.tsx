@@ -47,7 +47,17 @@ export default function ResourcesHubPage() {
             Practice a showing follow-up, compare CRM plans or build a campaign draft.
           </p>
           <ResourceSearch entries={entries} />
-          {acceleratorConfig()?.production ? <p className="mt-4 text-sm font-semibold text-rose-gold-deep underline"><Link href={ACCELERATOR_PATH}>Complimentary 2027 Realtor Business Accelerator Kit</Link></p> : null}
+          {acceleratorConfig()?.production ? (
+            <div className="mt-6 rounded-2xl border border-rose-gold/20 bg-ivory p-5 text-left sm:flex sm:items-center sm:justify-between sm:gap-5">
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-ink">Make 2027 your most organized year yet.</h2>
+                <p className="mt-1 text-sm text-slate-text">Get the complimentary Realtor Business Accelerator Kit by email, with the option to receive MyARI tips, resources, and special offers.</p>
+              </div>
+              <Link href={ACCELERATOR_PATH} className="mt-4 inline-flex shrink-0 items-center justify-center rounded-xl bg-[#153e32] px-5 py-3 text-center text-sm font-semibold !text-white hover:bg-[#254e3d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#153e32] sm:mt-0">
+                Get my complimentary kit
+              </Link>
+            </div>
+          ) : null}
           <nav aria-label="Free tools" className="mt-4 flex flex-wrap justify-center gap-3 text-sm font-medium underline">
             <Link href="/resources/real-estate-closing-goals">Commission calculator</Link>
             <Link href="/resources/real-estate-lead-conversion-calculator">Lead calculator</Link>
