@@ -49,3 +49,15 @@ test('saved approved branding reaches mortgage context and private signing remai
  assert.equal(signed.length,2);assert.ok(signed[0].startsWith(owner+'/branding/'));assert.ok(signed[1].startsWith('qa-other-owner/branding/'));
  f.actor(null);assert.equal((await settingsRoute.POST(new Request('https://qa/settings',{method:'POST',body:'{}'}),{})).status,401);
 });
+
+
+test('Stripe billing persists before profile completion without relaxing profile writes',async()=>{
+ const f=settingsFixture(),settings=structuredClone(f.load('lib/settings/defaults.ts').DEFAULT_SETTINGS);
+ settings.billing={...settings.billing,planId:'starter',planName:'Starter AI',monthlyPrice:65,subscriptionStatus:'trialing'};
+ f.tables.audit_logs.push({id:id(992),owner_id:owner,action:'SETTINGS_SAVED',entity_type:'user_settings',created_at:'2026-12-22T20:00:00Z',metadata:{source:'stripe',settings}});
+ f.stubs['@/lib/billing/read-subscription'].readSubscriptionStatus=async()=>({verified:true,status:'trialing'});
+ const route=f.load('app/api/settings/route.ts');
+ const response=await route.GET(new Request('https://qa/settings'),{});assert.equal(response.status,200);
+ const read=await response.json();assert.equal(read.settings.profile.fullName,'Owned User');assert.equal(read.settings.billing.planId,'starter');assert.equal(read.settings.billing.planName,'Starter AI');assert.equal(read.settings.billing.monthlyPrice,65);assert.equal(read.settings.billing.subscriptionStatus,'trialing');
+ const invalid=await route.POST(new Request('https://qa/settings',{method:'POST',body:JSON.stringify({settings})}),{});assert.equal(invalid.status,400);
+});

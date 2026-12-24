@@ -431,6 +431,9 @@ test("test-mode checkout verifies the exact price and never uses inline products
   let captured;
   stripe.subscriptions.list = async () => ({ data: [], has_more: false });
   stripe.checkout.sessions.create = async (data, options) => {
+    // The owner sandbox defaults to Managed Payments. Without the explicit opt-out,
+    // Stripe rejects these direct subscription products for missing tax codes.
+    assert.deepEqual(data.managed_payments, { enabled: false });
     captured = { data, options };
     return { url: "https://checkout.stripe.com/c/pay_synthetic" };
   };
@@ -446,7 +449,7 @@ test("test-mode checkout verifies the exact price and never uses inline products
     );
     assert.equal(
       captured.options.idempotencyKey,
-      "myari-base-checkout-cus_synthetic",
+      "myari-base-checkout-v2-cus_synthetic",
     );
     stripe.subscriptions.list = async () => ({
       data: [subscription()],
@@ -601,6 +604,7 @@ for (const plan of ["starter", "growth", "pro"])
         const mapping = f
           .load("lib/billing/ai/choices.ts")
           .monthlyChoice(plan, choice);
+        assert.deepEqual(payload.managed_payments, { enabled: false });
         assert.equal(payload.line_items.length, 1);
         assert.equal(payload.line_items[0].price, mapping.priceId);
         assert.equal(payload.line_items[0].quantity, 1);
@@ -669,6 +673,15 @@ for (const plan of ["starter", "growth", "pro"])
         /expired or changed/,
       );
       assert.equal(updates, 0);
+      // PostgreSQL jsonb does not preserve insertion order of the price choice.
+      const saved = f.tables.audit_logs.find((r) => r.entity_type === "assistant_plan_change_quote" && r.entity_id === quote.quoteId);
+      assert.ok(saved);
+      saved.metadata.to = Object.fromEntries(Object.entries(saved.metadata.to).reverse());
+      const validTo = saved.metadata.to;
+      saved.metadata.to = { ...validTo, monthly: validTo.monthly + 1 };
+      await assert.rejects(api.approvePlanChange(owner, quote.quoteId, quote.digest), /Plan configuration changed/);
+      assert.equal(updates, 0);
+      saved.metadata.to = validTo;
       await api.approvePlanChange(owner, quote.quoteId, quote.digest);
       assert.equal(updates, 1);
       assert.equal(
@@ -776,86 +789,77 @@ test("plan-change endpoint requires an explicit confirmation and tenant-owned qu
   }
 });
 
-test("webhooks and invoices project exact base choice; stale events refresh the current Stripe subscription", async () => {
+test("webhooks verify signatures and ownership; exact prices and current subscription win over stale metadata", async () => {
   const restore = env({
     ...testBillingEnv(),
     STRIPE_WEBHOOK_SECRET: "whsec_synthetic",
   });
   try {
     const f = setup();
-    let current = subscription("growth"),
-      event,
-      projection;
+    let current = subscription("growth"), event, projection, calls = 0;
     const stripe = stripeMock(f, current);
     stripe.subscriptions.retrieve = async () => current;
+    stripe.subscriptions.list = async () => ({ has_more: false, data: [current] });
     stripe.webhooks = {
       constructEvent: (_body, sig, secret) => {
-        assert.equal(sig, "synthetic-signature");
-        assert.equal(secret, "whsec_synthetic");
+        if (sig !== "synthetic-signature" || secret !== "whsec_synthetic") throw Error("bad signature");
         return event;
       },
     };
-    f.stubs["@/lib/billing/settings-store"] = {
-      applyBillingPlan: async (o, p, options) => {
-        projection = { owner: o, plan: p, ...options };
-      },
+    f.stubs["@/lib/supabaseAdmin"].supabaseAdmin.rpc = async (name, args) => {
+      assert.equal(name, "apply_stripe_billing_event");
+      assert.equal(args.p_owner, owner);
+      assert.equal(args.p_customer, "cus_synthetic");
+      assert.match(args.p_event_id, /^evt_/);
+      calls++;
+      projection = args.p_billing;
+      return { data: "applied", error: null };
     };
     const route = f.load("app/api/webhooks/stripe/route.ts");
-    const call = () =>
-      route.POST(
-        new Request("https://example.test/api/webhooks/stripe", {
-          method: "POST",
-          headers: { "stripe-signature": "synthetic-signature" },
-          body: "synthetic",
-        }),
-      );
-    event = {
-      type: "customer.subscription.updated",
-      data: { object: crmSubscription("growth") },
-    };
+    const call = (sig = "synthetic-signature") =>
+      route.POST(new Request("https://example.test/api/webhooks/stripe", {
+        method: "POST", headers: { "stripe-signature": sig }, body: "synthetic",
+      }));
+    const invoice = (type, id) => ({
+      id, created: 100, type, data: { object: {
+        parent: { subscription_details: { subscription: current.id } },
+      } },
+    });
+    current.metadata.planId = "starter"; // Portal updates the price, not historic plan metadata.
+    current.customer = "cus_synthetic";
+    event = { id: "evt_updated", created: 99, type: "customer.subscription.updated",
+      data: { object: crmSubscription("growth") } };
+    assert.equal((await call("invalid")).status, 400);
+    assert.equal(calls, 0);
     assert.equal((await call()).status, 200);
+    assert.equal(projection.planId, "growth");
     assert.equal(projection.monthlyPrice, 115);
     assert.equal(projection.planName, "Growth AI");
     current = crmSubscription("growth");
-    event = {
-      type: "invoice.payment_failed",
-      data: {
-        object: {
-          parent: { subscription_details: { subscription: current.id } },
-        },
-      },
-    };
+    current.customer = "cus_synthetic";
     current.status = "past_due";
+    event = invoice("invoice.payment_failed", "evt_payment_failed");
     assert.equal((await call()).status, 200);
     assert.equal(projection.monthlyPrice, 99);
     assert.equal(projection.subscriptionStatus, "canceled");
     current = subscription("growth");
-    event = {
-      type: "invoice.paid",
-      data: {
-        object: {
-          parent: { subscription_details: { subscription: current.id } },
-        },
-      },
-    };
+    current.customer = "cus_synthetic";
+    event = invoice("invoice.paid", "evt_paid");
     assert.equal((await call()).status, 200);
     assert.equal(projection.monthlyPrice, 115);
     current.status = "canceled";
-    event = {
-      type: "customer.subscription.deleted",
-      data: { object: current },
-    };
+    event = { id: "evt_deleted", created: 101, type: "customer.subscription.deleted",
+      data: { object: current } };
     assert.equal((await call()).status, 200);
     assert.equal(projection.subscriptionStatus, "canceled");
-    assert.equal(
-      f
-        .load("lib/billing/ai/entitlements.ts")
-        .entitlementFromSubscription(current, owner).tier,
-      null,
-    );
-  } finally {
-    restore();
-  }
+    assert.equal(f.load("lib/billing/ai/entitlements.ts").entitlementFromSubscription(current, owner).tier, null);
+    stripe.customers.retrieve = async () => ({ metadata: { ownerId: "foreign" } });
+    assert.equal((await call()).status, 500);
+    assert.equal(calls, 4);
+    stripe.customers.retrieve = async () => ({ metadata: { ownerId: owner } });
+    f.stubs["@/lib/supabaseAdmin"].supabaseAdmin.rpc = async () => ({ data: null, error: { message: "unavailable" } });
+    assert.equal((await call()).status, 500);
+  } finally { restore(); }
 });
 test("CRM checkout cannot create another subscription for an AI customer or bypass an open checkout", async () => {
   const restore = env(testBillingEnv());
@@ -918,9 +922,44 @@ test("concurrent quotes share a source-state claim; provider failure cannot trig
       /already requested/,
     );
     assert.equal(attempts, 1);
+    const claims = f.tables.audit_logs.filter((row) => row.entity_type === "assistant_plan_change_claim");
+    assert.equal(claims.length, 1);
+    assert.match(claims[0].entity_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
   } finally {
     restore();
   }
+});
+
+test("no-proration plan change omits proration_date; definitive Stripe validation rejection permits a fresh quote only after unchanged provider state", async () => {
+  const restore = env({ ...testBillingEnv(), MYARI_AI_PLAN_CHANGE_PRORATION: "none" });
+  try {
+    const f = setup();
+    let current = crmSubscription(), attempts = 0;
+    const stripe = stripeMock(f, current);
+    allPrices(stripe);
+    stripe.subscriptions.list = async () => ({ data: [current], has_more: false });
+    stripe.invoices.createPreview = async (p) => {
+      assert.equal(p.subscription_details.proration_behavior, "none");
+      assert.equal(Object.hasOwn(p.subscription_details, "proration_date"), false);
+      return { currency: "usd", amount_due: 0 };
+    };
+    stripe.subscriptions.update = async (_id, p) => {
+      attempts++;
+      assert.equal(p.proration_behavior, "none");
+      assert.equal(Object.hasOwn(p, "proration_date"), false);
+      if (attempts === 1) throw Object.assign(Error("Stripe rejected"), { type: "StripeInvalidRequestError", statusCode: 400 });
+      current = subscription();
+      return current;
+    };
+    const api = f.load("lib/billing/ai/plan-change.ts");
+    const first = await api.previewPlanChange(owner, "ai");
+    await assert.rejects(api.approvePlanChange(owner, first.quoteId, first.digest), /without modifying/);
+    await assert.rejects(api.approvePlanChange(owner, first.quoteId, first.digest), /Subscription changed/);
+    const next = await api.previewPlanChange(owner, "ai");
+    await api.approvePlanChange(owner, next.quoteId, next.digest);
+    assert.equal(attempts, 2);
+    assert.equal(f.tables.audit_logs.filter(row => row.entity_type === "assistant_plan_change_claim").length, 2);
+  } finally { restore(); }
 });
 
 test("retired public add-on route returns 410 for preview and a formerly valid approval", async () => {
@@ -955,6 +994,70 @@ test("retired public add-on route returns 410 for preview and a formerly valid a
       ).status,
       410,
     );
+  } finally {
+    restore();
+  }
+});
+
+test("CRM checkout retries rotate after expiry, not during the same attempt or card setup", async () => {
+  const restore = env(testBillingEnv());
+  try {
+    const f = setup(), stripe = stripeMock(f);
+    allPrices(stripe);
+    stripe.subscriptions.list = async () => ({ data: [], has_more: false });
+    let history = [], pending = [], more = false;
+    stripe.checkout.sessions.list = async (params) => params.status === "open"
+      ? { data: pending, has_more: false }
+      : { data: history, has_more: more };
+    const keys = [];
+    stripe.checkout.sessions.create = async (_data, options) => {
+      // The legacy payload was rejected and the provider retained its v1 key.
+      // The corrected payload must use one shared, versioned deterministic claim.
+      assert.match(options.idempotencyKey, /^myari-base-checkout-v2-/);
+      keys.push(options.idempotencyKey);
+      return { id: "cs_synthetic", url: "https://checkout.stripe.com/c/pay_synthetic" };
+    };
+    const checkout = f.load("lib/billing/stripe-checkout.ts");
+    const input = {
+      ownerId: owner,
+      customerId: "cus_synthetic",
+      planId: "starter",
+      billingPeriod: "monthly",
+      successUrl: "https://example.test/ok",
+      cancelUrl: "https://example.test/cancel",
+    };
+    await Promise.all([checkout.createSubscriptionSession(input), checkout.createSubscriptionSession(input)]);
+    assert.equal(keys[0], keys[1]);
+    history = [{ id: "cs_setup", mode: "setup", status: "complete" }];
+    await checkout.createSubscriptionSession(input);
+    assert.equal(keys[2], keys[0]);
+    history.push({ id: "cs_expired", mode: "subscription", status: "expired" });
+    await checkout.createSubscriptionSession({ ...input, planId: "growth" });
+    assert.notEqual(keys[3], keys[0]);
+    await checkout.createSubscriptionSession({ ...input, planId: "growth" });
+    assert.equal(keys[4], keys[3]);
+    // AI and standard plan choices must share the SAME attempt claim.
+    const ai = f.load("lib/billing/ai/stripe.ts");
+    await ai.newAiCheckout(owner, "starter", id(991));
+    assert.equal(keys[5], keys[3]);
+    pending = [{ id: "cs_open" }];
+    await assert.rejects(checkout.createSubscriptionSession(input), /open checkout/);
+    pending = [];
+    history = [{ id: "cs_race", mode: "subscription", status: "open" }];
+    await assert.rejects(checkout.createSubscriptionSession(input), /open checkout/);
+    history = [];
+    more = true;
+    await assert.rejects(checkout.createSubscriptionSession(input), /history could not be verified/);
+    assert.equal(keys.length, 6);
+    more = false;
+    history = [{ id: "cs_complete", mode: "subscription", status: "complete" }];
+    let subChecks = 0;
+    stripe.subscriptions.list = async () => ({
+      data: ++subChecks === 1 ? [] : [subscription()],
+      has_more: false,
+    });
+    await assert.rejects(checkout.createSubscriptionSession(input), /existing subscription/);
+    assert.equal(keys.length, 6);
   } finally {
     restore();
   }
