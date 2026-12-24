@@ -1,0 +1,29 @@
+name: Accelerator one-off responsive acceptance
+on:
+  push:
+    branches: [qa/accelerator-responsive-331bdd4]
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the exact candidate application source (test-only branch)
+        run: |
+          git fetch --no-tags --depth=1 origin 331bdd4fa1221a34a24f96495cebbf6e27569d4d
+          git diff --name-only 331bdd4fa1221a34a24f96495cebbf6e27569d4d HEAD | sort > /tmp/qa-files
+          printf '%s\n' .github/workflows/accelerator-responsive-oneoff.yml scripts/accelerator-responsive-oneoff.cjs > /tmp/expected
+          diff -u /tmp/expected /tmp/qa-files
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/home-ui-tools --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/home-ui-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Exact source rendering at 360, 390, 768 and 1280 px in Chromium, light/dark email
+        run: NODE_PATH=/tmp/home-ui-tools/node_modules node scripts/accelerator-responsive-oneoff.cjs

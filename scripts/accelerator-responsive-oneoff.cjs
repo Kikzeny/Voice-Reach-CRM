@@ -1,0 +1,22 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{chromium}=require('playwright');
+const root=path.resolve(__dirname,'..'),cache=new Map();
+const stubs={'server-only':{},'@/lib/supabaseAdmin':{supabaseAdmin:{}},'@/lib/billing/internal/policy':{INTERNAL_IDS:['user_liveFound','user_liveBusiness']},'@/lib/seo/metadata':{pageMetadata:x=>x},'next/navigation':{notFound:()=>{throw Error('not found')}},
+  'next/link':{default:({children,...p})=>React.createElement('a',p,children)},'next/image':{default:({priority,...p})=>React.createElement('img',p)},
+  '@/lib/marketing/accelerator/config':{acceleratorConfig:()=>({production:false})}};
+function load(file){if(!path.extname(file))file=fs.existsSync(file+'.tsx')?file+'.tsx':file+'.ts';if(cache.has(file))return cache.get(file).exports;const mod={exports:{}};cache.set(file,mod);
+  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+  function local(id){if(id.endsWith('.module.css'))return {__esModule:true,default:new Proxy({}, {get:(_,k)=>String(k)})};if(id in stubs)return {...stubs[id],__esModule:true};if(id.startsWith('@/'))return load(path.join(root,id.slice(2)));if(id.startsWith('.'))return load(path.resolve(path.dirname(file),id));return require(id);}
+  new Function('require','module','exports',code)(local,mod,mod.exports);return mod.exports;}
+const component=load(path.join(root,'app/resources/2027-realtor-accelerator/page.tsx'));
+const css=fs.readFileSync(path.join(root,'app/resources/2027-realtor-accelerator/style.module.css'),'utf8');
+const landing='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}'+css+'</style></head><body>'+renderToStaticMarkup(React.createElement(component.default))+'</body></html>';
+const service=load(path.join(root,'lib/marketing/accelerator/service.ts'));
+const email=(confirmation)=>service.acceleratorEmail({name:'QA Realtor',origin:'https://www.myari.io',confirmation,unsubscribe:'b'.repeat(64)}).html;
+const docs={landing,'email-checked':email('a'.repeat(64)),'email-unchecked':email(null)};
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const [name,markup] of Object.entries(docs))for(const width of [360,390,768,1280])for(const colorScheme of name==='landing'?['light']:['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:width<500,hasTouch:width<500,colorScheme});
+  await page.route('**/*',async route=>{const pathname=new URL(route.request().url()).pathname;const relative=pathname.slice(1);if(['brand/myari-logo.png','resources/2027-realtor-accelerator/hero.webp'].includes(relative))return route.fulfill({path:path.join(root,'public',relative)});if(pathname==='/'+name+'.html')return route.fulfill({body:markup,contentType:'text/html'});return route.abort()});
+  await page.goto('https://local-fixture.test/'+name+'.html',{waitUntil:'load'});const result=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,layout:document.querySelector('.hero')?getComputedStyle(document.querySelector('.hero')).gridTemplateColumns:null,cta:[...document.querySelectorAll('button,.cta')].map(e=>({left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right),height:Math.round(e.getBoundingClientRect().height)})),images:[...document.images].map(i=>i.complete&&i.naturalWidth>0),checked:document.querySelector('input[type=checkbox]')?.checked??null,confirm:document.body.innerText.includes('Confirm My Email Subscription')}));
+  assert.ok(result.scrollWidth<=width+1,JSON.stringify({name,width,colorScheme,result}));assert.ok(result.cta.length>=1&&result.cta.every(x=>x.left>=0&&x.right<=width+1&&x.height>=40),JSON.stringify({name,width,colorScheme,result}));assert.ok(result.images.length>=1&&result.images.every(Boolean));if(name==='landing')assert.equal(result.checked,false);else assert.equal(result.confirm,name==='email-checked');
+  console.log('PASS',name,width,colorScheme,JSON.stringify(result));await page.close()
+}}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
