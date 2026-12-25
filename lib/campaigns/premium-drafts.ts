@@ -1,5 +1,6 @@
 import { PRODUCT_CAMPAIGN_TEMPLATES } from "@/lib/crm/campaign-templates";
 import type { CampaignDefinition,CampaignStep } from "@/lib/crm/types";
+import { realtorDraft } from "@/lib/leads/realtor-draft";
 import { COPY,proposedDescription } from "./premium-copy";
 export const CAMPAIGN_MATERIALS = {
  "readiness-checklist":"Homebuying Readiness Checklist",
@@ -44,3 +45,9 @@ PREMIUM_CAMPAIGN_DRAFTS.push({id:"premium-relationships-worth-sharing",sourceId:
 
 // Draft emails require actual business identity before they can be sent.
 for (const draft of PREMIUM_CAMPAIGN_DRAFTS) for (const s of draft.steps) if(s.type === "email") s.description += "\n[BusinessAddress]";
+
+// Realtor.com templates are reusable review tasks only: no outbound step types.
+for (const language of ["en", "es"] as const) {
+ const draft = realtorDraft(language);
+ PREMIUM_CAMPAIGN_DRAFTS.push({...draft, sourceId: draft.id, revisionKey: "realtor-inquiry-"+language, reviewOnly: true});
+}

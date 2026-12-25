@@ -24,6 +24,7 @@ export default async function SettingsPage() {
         </aside>
       )}
       {managedSetupAllowed(actor) && <div className="px-6 pt-4"><Link href="/dashboard/settings/messaging" className="inline-flex min-h-11 items-center rounded-full border border-outline-variant/30 bg-white px-5 text-sm text-rose-gold-deep">Messaging setup →</Link></div>}
+      <div className="px-6 pt-4"><Link href="/dashboard/settings/realtor-leads" className="inline-flex min-h-11 items-center rounded-full border border-outline-variant/30 bg-white px-5 text-sm text-rose-gold-deep">Realtor.com lead practice →</Link></div>
       <SettingsWorkspacePage />
     </Suspense>
   );
