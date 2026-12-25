@@ -85,6 +85,21 @@ export function ResourceArticlePage({ article }: ResourceArticlePageProps) {
 
         <div className="landing-shell mx-auto max-w-[44rem] public-reading-column space-y-10">
           <PracticePanel slug={article.slug} key={article.slug} />
+          {article.slug === "real-estate-crm-demo" || article.slug === "seguimiento-inmobiliario-bilingue" ? (
+            <aside className="rounded-2xl border border-outline-variant/15 bg-ivory p-5 md:p-6" aria-label={spanish ? "Próximo paso" : "Next step"}>
+              <p className="text-[16px] leading-relaxed text-slate-text">
+                {spanish
+                  ? "Practica con datos ficticios antes de importar contactos. La demostración está en inglés; no envía mensajes."
+                  : "Try the workflow with fictional data. If it fits your daily routine, compare the current plans and check the available trial options before importing contacts."}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                {spanish ? (
+                  <Link href="/resources/real-estate-crm-demo" className="font-semibold text-rose-gold-deep underline">Ver la demostración</Link>
+                ) : null}
+                <Link href="/pricing" className="font-semibold text-rose-gold-deep underline">{spanish ? "Consultar planes y precios" : "Compare plans and trial options"}</Link>
+              </div>
+            </aside>
+          ) : null}
           {article.sections.map((section) => (
             <section key={section.h2 ?? section.h3 ?? section.paragraphs?.[0]?.slice(0, 40)}>
               {section.h2 ? (
