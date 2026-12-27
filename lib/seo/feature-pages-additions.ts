@@ -371,30 +371,30 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automation Workflows & Rules for Real Estate",
     description:
-      "Configure automation rules in MyARI to trigger follow-up actions based on lead behavior, pipeline stage, and timing.",
+      "Use scheduled sequences and supported contact activity rules in the MyARI CRM.",
     h1: "Automation Rules Beyond Basic Sequences",
     eyebrow: "Automation workflows",
     intro:
-      "Campaigns handle scheduled outreach. Automation workflows add rules - when a lead moves stages, goes quiet, or hits a milestone, MyARI can trigger the next action automatically.",
+      "Set the timing of a reviewed campaign and configure supported rules for contact activity or inactivity. Pipeline-stage and milestone triggers are in development.",
     sections: [
       {
         h2: "Rules that match your process",
         paragraphs: [
-          "Define workflows that reflect how you actually sell - nurture paths for cold leads, accelerated sequences for hot portal inquiries, and re-engagement when someone stalls.",
+          "Build a sequence for new inquiries or past leads, review the messages and choose when the steps run.",
         ],
       },
       {
-        h2: "Less manual babysitting",
+        h2: "Rules depend on recorded activity",
         paragraphs: [
-          "Set the logic once and let MyARI enforce consistency across your pipeline - so every lead gets the same high standard of follow-up even when you're slammed.",
+          "Provider events such as replies depend on a configured connection and available activity records. Campaign sending requires explicit activation and consent.",
         ],
       },
     ],
     highlights: [
-      { title: "Workflow rules", body: "Trigger actions from lead behavior." },
-      { title: "Stage-based logic", body: "Different paths for different pipeline stages." },
-      { title: "Consistent execution", body: "Same process for every lead." },
-      { title: "Pairs with campaigns", body: "Rules and sequences work together." },
+      { title: "Contact activity", body: "Configure rules for supported contact events." },
+      { title: "Inactivity", body: "Use inactivity as a follow-up signal." },
+      { title: "Scheduled steps", body: "Set the timing for reviewed sequences." },
+      { title: "Provider setup", body: "Connect providers for delivery and reply evidence." },
     ],
     relatedProductHref: "/features/campaign-builder",
     relatedProductLabel: "campaign builder",
