@@ -74,7 +74,7 @@ const SettingsSchema = z.object({
     voiceMinutesLimit: z.number(),
     voiceMinutesUsed: z.number(),
     subscriptionStatus: z
-      .enum(["none", "trialing", "active", "canceled"])
+      .enum(["none", "trialing", "active", "paused", "canceled"])
       .optional(),
   }),
   notifications: z.object({

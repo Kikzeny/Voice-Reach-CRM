@@ -842,8 +842,21 @@ test("webhooks verify signatures and ownership; exact prices and current subscri
     assert.equal((await call()).status, 200);
     assert.equal(projection.monthlyPrice, 99);
     assert.equal(projection.subscriptionStatus, "canceled");
+    current.status = "paused";
+    event = { id: "evt_paused", created: 100, type: "customer.subscription.paused",
+      data: { object: current } };
+    assert.equal((await call()).status, 200);
+    assert.equal(projection.subscriptionStatus, "paused");
+    assert.equal(f.load("lib/billing/ai/entitlements.ts").entitlementFromSubscription(current, owner).tier, null);
+    event = invoice("invoice.payment_failed", "evt_unpaid_resume");
+    assert.equal((await call()).status, 200);
+    assert.equal(projection.subscriptionStatus, "paused");
     current = subscription("growth");
     current.customer = "cus_synthetic";
+    event = { id: "evt_resumed", created: 101, type: "customer.subscription.resumed",
+      data: { object: current } };
+    assert.equal((await call()).status, 200);
+    assert.equal(projection.subscriptionStatus, "active");
     event = invoice("invoice.paid", "evt_paid");
     assert.equal((await call()).status, 200);
     assert.equal(projection.monthlyPrice, 115);
@@ -855,7 +868,7 @@ test("webhooks verify signatures and ownership; exact prices and current subscri
     assert.equal(f.load("lib/billing/ai/entitlements.ts").entitlementFromSubscription(current, owner).tier, null);
     stripe.customers.retrieve = async () => ({ metadata: { ownerId: "foreign" } });
     assert.equal((await call()).status, 500);
-    assert.equal(calls, 4);
+    assert.equal(calls, 7);
     stripe.customers.retrieve = async () => ({ metadata: { ownerId: owner } });
     f.stubs["@/lib/supabaseAdmin"].supabaseAdmin.rpc = async () => ({ data: null, error: { message: "unavailable" } });
     assert.equal((await call()).status, 500);

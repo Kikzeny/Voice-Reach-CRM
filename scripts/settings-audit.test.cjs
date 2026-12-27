@@ -1,4 +1,23 @@
 const assert=require('node:assert/strict'),test=require('node:test');const {fixture,id,owner}=require('./campaign-audit/harness.cjs');
+
+test('a cardless trial can be paused without appearing canceled or eligible for a fresh checkout', async () => {
+  const f = fixture();
+  f.tables.audit_logs.push({ owner_id: owner, entity_type: 'billing', action: 'STRIPE_CUSTOMER', metadata: { customerId: 'cus_pause_fixture' } });
+  let data = [{ status: 'canceled' }, { status: 'paused' }];
+  f.stubs['@/lib/stripe/config'] = {
+    isStripeConfigured: () => true,
+    getStripe: () => ({
+      customers: { retrieve: async () => ({ metadata: { ownerId: owner } }) },
+      subscriptions: { list: async () => ({ has_more: false, data }) },
+    }),
+  };
+  const { readSubscriptionStatus } = f.load('lib/billing/read-subscription.ts');
+  assert.equal((await readSubscriptionStatus(owner)).status, 'paused');
+  data = [...data, { status: 'active' }];
+  assert.equal((await readSubscriptionStatus(owner)).status, 'active');
+  const { checkoutIsEligible } = f.load('lib/billing/verification.ts');
+  assert.equal(checkoutIsEligible({ status: 'complete', payment_status: 'no_payment_required', mode: 'subscription', subscription: { status: 'paused' } }), false);
+});
 test('new accounts never inherit sample users, team, API keys, MFA or paid status',()=>{const d=fixture().load('lib/settings/defaults.ts').DEFAULT_SETTINGS;assert.equal(d.profile.fullName,'');assert.equal(d.profile.phone,'');assert.deepEqual(d.team,[]);assert.deepEqual(d.apiKeys,[]);assert.equal(d.security.twoFactorEnabled,false);assert.equal(d.billing.subscriptionStatus,'none')});
 test('Brand Kit validates links, colors, images and isolated storage paths',()=>{const {BrandKitSchema,ownedBrandPath,imageFileValid}=fixture().load('lib/settings/brand-kit.ts');assert.equal(BrandKitSchema.safeParse({website:'javascript:alert(1)'}).success,false);assert.equal(BrandKitSchema.safeParse({primaryColor:'red'}).success,false);assert.equal(ownedBrandPath('a','b/branding/file.png'),false);assert.equal(ownedBrandPath('a','a/branding/../file.png'),false);assert.equal(ownedBrandPath('a','a/branding/%2e%2e/file.png'),false);assert.equal(ownedBrandPath('a',`a/branding/${id(40)}.png`),true);assert.equal(imageFileValid('image/png',new Uint8Array([137,80,78,71,13,10,26,10])),true);assert.equal(imageFileValid('image/png',new TextEncoder().encode('<svg>')),false)});
 test('onboarding uses configuration evidence and does not assume providers are verified',()=>{const {emptyBrandKit,onboardingSteps}=fixture().load('lib/settings/brand-kit.ts');const base={kit:emptyBrandKit(),profileComplete:false,hasLender:false,hasTitle:false,twilioVerified:false,googleVerified:false,campaigns:0,contacts:0};assert.equal(onboardingSteps(base).filter(s=>s.done).length,0);const rows=onboardingSteps({...base,profileComplete:true,campaigns:1,contacts:1});assert.equal(rows.filter(s=>s.done).length,3);assert.equal(rows.find(s=>s.id==='twilio').done,false);assert.equal(rows.find(s=>s.id==='google').done,false)});

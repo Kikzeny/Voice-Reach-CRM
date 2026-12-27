@@ -50,9 +50,10 @@ async function handleSubscriptionChange(event: Stripe.Event, subscription: Strip
   const listed = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
   if (listed.has_more) throw Error("Incomplete subscription history");
   const current = listed.data.filter(s => ["active", "trialing"].includes(s.status));
-  if (current.length > 1 || current.some(s => s.metadata.ownerId !== ownerId))
+  const candidates = current.length > 0 ? current : listed.data.filter(s => s.status === "paused");
+  if (candidates.length > 1 || candidates.some(s => s.metadata.ownerId !== ownerId))
     throw Error("Ambiguous subscription ownership");
-  const authoritative = current[0] ?? subscription;
+  const authoritative = candidates[0] ?? subscription;
   const choice =
     authoritative.items.data.length === 1 && authoritative.items.data[0].quantity === 1
       ? choiceFromPrice(authoritative.items.data[0].price)
@@ -116,6 +117,8 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
+      case "customer.subscription.paused":
+      case "customer.subscription.resumed":
         await handleSubscriptionChange(
           event, await stripe.subscriptions.retrieve(
             (event.data.object as Stripe.Subscription).id,

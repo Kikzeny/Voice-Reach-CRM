@@ -400,6 +400,8 @@ function SettingsSession() {
       </div>
     );
 
+  const subscriptionPaused = settings.billing.subscriptionStatus === "paused";
+
   return (
     <div className={cn(DASHBOARD_PAGE_BODY, "settings-premium pb-24")}>
       <EditorialWorkspaceHero
@@ -1332,12 +1334,14 @@ function SettingsSession() {
               <AiUsagePanel />
               <div className="mb-6 rounded-2xl border border-outline-variant/15 bg-champagne/40 p-6">
                 <p className="font-serif text-[24px] font-semibold text-ink">
-                  {internalAccess ? "Internal · permanent complimentary access" : subscriptionActive
-                    ? settings.billing.planName
-                    : "No active plan"}
+                  {internalAccess ? "Internal · permanent complimentary access" : subscriptionPaused
+                    ? "Subscription paused"
+                    : subscriptionActive ? settings.billing.planName : "No active plan"}
                 </p>
                 <p className="text-[15px] text-slate-text">
-                  {internalAccess ? "No trial expiration or recurring subscription required. Provider spending requires independent authorization and verified safeguards." : subscriptionActive
+                  {internalAccess ? "No trial expiration or recurring subscription required. Provider spending requires independent authorization and verified safeguards." : subscriptionPaused
+                    ? "Your trial has ended. Open Stripe to review payment settings. Paid features resume after Stripe confirms an active subscription."
+                    : subscriptionActive
                     ? `${settings.billing.subscriptionStatus === "trialing" ? "Free trial · then " : ""}$${(settings.billing.billedAmount ?? settings.billing.monthlyPrice).toFixed(2)} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}`
                     : "Pay with Stripe to unlock your workspace"}
                 </p>
@@ -1400,14 +1404,14 @@ function SettingsSession() {
                 <button
                   type="button"
                   onClick={openUpgrade}
-                  hidden={internalAccess}
+                  hidden={internalAccess || subscriptionPaused}
                   className="mt-4 rounded-full bg-rose-gold px-6 py-2.5 text-[14px] font-medium text-ivory"
                 >
                   {subscriptionActive
                     ? "Change plan"
                     : "Choose a plan & pay"}
                 </button>
-                {settings.billing.subscriptionStatus === "active" ||
+                {subscriptionPaused || settings.billing.subscriptionStatus === "active" ||
                 subscriptionActive ? (
                   <button
                     type="button"
@@ -1446,7 +1450,7 @@ function SettingsSession() {
                   >
                     {portalLoading
                       ? "Opening…"
-                      : "Manage / cancel subscription"}
+                      : subscriptionPaused ? "Open Stripe billing" : "Manage / cancel subscription"}
                   </button>
                 ) : null}
                 <p className="mt-3 text-[12px] text-taupe">
@@ -1606,12 +1610,14 @@ function SettingsSession() {
             <p className="font-serif text-[20px] font-semibold text-ink">
               {internalAccess ? "Internal · permanent access" : billingVerified === false
                 ? "Unable to verify plan"
-                : subscriptionActive
+                : subscriptionPaused ? "Subscription paused" : subscriptionActive
                   ? settings.billing.planName
                   : "No active plan"}
             </p>
             <p className="text-[14px] text-slate-text">
-              {internalAccess ? "Complimentary product access. Existing Stripe history is preserved; no checkout is required." : subscriptionActive
+              {internalAccess ? "Complimentary product access. Existing Stripe history is preserved; no checkout is required." : subscriptionPaused
+                ? "Review your subscription in Billing."
+                : subscriptionActive
                 ? settings.billing.subscriptionStatus === "trialing"
                   ? `Free trial · then $${settings.billing.billedAmount ?? settings.billing.monthlyPrice} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}. Manage your trial in Stripe.`
                   : settings.billing.billedAmount !== undefined
@@ -1624,14 +1630,16 @@ function SettingsSession() {
                 ? `${planUsage.rvmUsed} recorded voicemail sends · ${planUsage.smsUsed} SMS sends in the current usage period`
                 : "Messaging usage unavailable. Open Billing to retry."}
             </p>
-            <button
+            {subscriptionPaused && !internalAccess ? (
+              <Link href="/dashboard/settings?tab=billing" className="mt-4 block text-sm text-ink underline">Review billing</Link>
+            ) : <button
               type="button"
               onClick={openUpgrade}
               hidden={internalAccess}
               className="mt-4 w-full rounded-full bg-rose-gold py-3 text-[14px] font-medium text-ivory"
             >
               {subscriptionActive ? "Change plan" : "Choose a plan & pay"}
-            </button>
+            </button>}
           </LuxuryCard>
         </div>
       </div>

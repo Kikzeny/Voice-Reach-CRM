@@ -21,7 +21,7 @@ export type StartTrialResult =
   | {
       ok: true;
       planId: PlanId;
-      subscriptionStatus: "trialing" | "active" | "canceled";
+      subscriptionStatus: ReturnType<typeof normalizeSubscriptionStatus>;
       subscriptionId: string;
     }
   | { ok: false; message: string; code: string };

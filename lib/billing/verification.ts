@@ -1,7 +1,7 @@
 import type { BillingSettings } from "@/lib/settings/types";
 
-export function subscriptionStatus(status: string | null | undefined): "active" | "trialing" | "canceled" {
-  return status === "active" || status === "trialing" ? status : "canceled";
+export function subscriptionStatus(status: string | null | undefined): "active" | "trialing" | "paused" | "canceled" {
+  return status === "active" || status === "trialing" || status === "paused" ? status : "canceled";
 }
 
 export function checkoutIsEligible(session: {
