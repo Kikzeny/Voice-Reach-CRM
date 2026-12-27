@@ -185,6 +185,14 @@ export function PricingDetails() {
             "Self-service plans currently support one signed-in user per workspace. Shared access, invitations and role permissions are in development. Contact us to discuss your requirements.",
           ],
           [
+            "Which automation workflows are available?",
+            "Growth and Pro support reviewed multi-step campaigns when sending providers are configured. Pipeline-stage and milestone triggers are in development.",
+          ],
+          [
+            "How does Dotloop connect?",
+            "Connect and open Dotloop from Settings when authorized. Viewing Dotloop transaction statuses inside MyARI is in development. Manage transactions and documents in Dotloop.",
+          ],
+          [
             "What happens if I exceed my plan limits?",
             `Growth and Pro sending pauses when an included monthly SMS or voicemail allowance is exhausted; upgrade or wait until the next month. Annual billing preserves monthly allowances. Starter SMS and voicemail are pay-as-you-go at $${PAYG_RATES.sms.toFixed(2)} per SMS and $${PAYG_RATES.rvm.toFixed(2)} per ringless voicemail. Trial caps, contact limits, consent controls and account safety limits still apply. Team volume requires a quote.`,
           ],
