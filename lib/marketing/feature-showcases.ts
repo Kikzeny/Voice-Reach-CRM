@@ -204,8 +204,13 @@ export const FEATURE_SHOWCASES: Record<FeaturePageSlug, Showcase> = {
     capture: "financing",
     photo: photo.finance,
     caption:
-      "Related MyARI transaction and financing tools, not a verified Dotloop connection.",
-    note: "Dotloop connection depends on configured OAuth credentials and subscriber authorization. A connected production account has not been verified by this audit.",
+      "MyARI financing workspace with synthetic demonstration records.",
+    steps: [
+      "Authorize Dotloop in Settings → Integrations.",
+      "Select View transactions and choose a Dotloop profile.",
+      "Open a transaction in Dotloop when you need to make changes.",
+    ],
+    note: "Transaction viewing requires configured Dotloop OAuth and subscriber authorization. MyARI reads transaction summaries on request. Documents and editing stay in Dotloop.",
   },
 };
 export const PILLAR_RELATED: Record<Pillar, FeaturePageSlug[]> = {

@@ -401,29 +401,29 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Integrations",
     title: "Dotloop Integration for Real Estate Transactions",
     description:
-      "Connect Dotloop to MyARI to align transaction workflows with your CRM pipeline - OAuth secure connection from Settings.",
+      "Connect Dotloop from MyARI Settings to view transactions and open loops in Dotloop.",
     h1: "Dotloop Connected to Your CRM",
     eyebrow: "Dotloop integration",
     intro:
-      "Leads live in MyARI; transactions live in Dotloop. Connect your Dotloop account from Settings so transaction and contact workflows stay aligned as deals move from nurture to under contract.",
+      "Connect your Dotloop account from MyARI Settings to view transaction names and statuses. Open a loop in Dotloop to manage the transaction.",
     sections: [
       {
         h2: "Secure OAuth connection",
         paragraphs: [
-          "Agents connect their own Dotloop account from Workspace Settings - no shared passwords, revocable access, and tokens stored securely per user.",
+          "Connect and authorize your Dotloop account from Settings. You can remove the connection at any time.",
         ],
       },
       {
-        h2: "CRM + transactions in one workflow",
+        h2: "Review transactions from Settings",
         paragraphs: [
-          "MyARI focuses on lead follow-up and pipeline; Dotloop remains the system of record for loops and documents. The integration bridges prospecting and closing without duplicate data entry.",
+          "Choose a Dotloop profile, review recently updated loops, and open a transaction in Dotloop for documents and edits. Update contact records and pipeline stages in MyARI.",
         ],
       },
     ],
     highlights: [
       { title: "OAuth connect", body: "One-click setup from Settings." },
       { title: "Per-agent auth", body: "Each user connects their Dotloop account." },
-      { title: "Pipeline alignment", body: "Lead context meets transaction stage." },
+      { title: "Transaction status", body: "See current loop statuses from your authorized Dotloop profile." },
       { title: "Revocable access", body: "Disconnect anytime from Settings." },
     ],
     relatedProductHref: "/real-estate-crm",

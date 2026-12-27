@@ -15,7 +15,8 @@
       "fix/workspace-contact-allowance": false,
       "fix/campaign-draft-reliability": false,
       "fix/dotloop-connection-security": false,
-      "release/dotloop-current-main": false
+      "release/dotloop-current-main": false,
+      "feat/dotloop-transaction-view": false
     }
   },
   "crons": [

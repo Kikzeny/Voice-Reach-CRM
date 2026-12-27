@@ -1,4 +1,89 @@
 const assert=require('node:assert/strict'),test=require('node:test');const {fixture,id,owner}=require('./campaign-audit/harness.cjs');
+
+test('Dotloop transaction viewing uses the signed-in connection and validates requested profiles', async (t) => {
+  const f = fixture();
+  f.stubs['server-only'] = {};
+  const { DotloopError } = f.load("lib/integrations/dotloop-lifecycle.ts");
+  const ownerChecks = [];
+  f.stubs["@/lib/integrations/dotloop"] = {
+    getValidDotloopAccessToken: async (requestedOwner) => {
+      ownerChecks.push(requestedOwner);
+      if (requestedOwner !== owner) throw new DotloopError("dotloop_reconnect_required", 409);
+      return "qa-owned-token";
+    },
+  };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input);
+    requests.push(url);
+    assert.equal(init.headers.Authorization, 'Bearer qa-owned-token');
+    assert.equal(init.cache, 'no-store');
+    assert.equal(init.redirect, 'error');
+    if (url.pathname === '/public/v2/profile') {
+      return Response.json({ data: [{ id: 1, name: 'Other profile' }, { id: 2, name: 'Primary', default: true }] });
+    }
+    assert.equal(url.pathname, '/public/v2/profile/2/loop');
+    assert.equal(url.searchParams.get('batch_number'), '2');
+    assert.equal(url.searchParams.get('sort'), 'updated:desc');
+    return Response.json({ meta: { total: 45 }, data: [
+      { id: 12, name: 'Synthetic sale', status: 'UNDER_CONTRACT', loopUrl: 'https://www.dotloop.com/m/loop?viewId=12', documents: ['Private'] },
+      { id: 13, name: 'Synthetic purchase', loopUrl: 'https://dotloop.com.example.test/m/loop' },
+    ] });
+  });
+  const { GET } = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  const get = (query = '') => GET(new Request(`https://myari.example.test/transactions${query}`), {});
+
+  const result = await get('?page=2');
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
+  const { data } = await result.json();
+  assert.equal(data.profileId, 2);
+  assert.equal(data.hasNext, true);
+  assert.equal(data.loops[0].href, 'https://www.dotloop.com/m/loop?viewId=12');
+  assert.equal(data.loops[1].href, null);
+  assert.equal(JSON.stringify(data).includes('Private'), false);
+  assert.equal(JSON.stringify(data).includes('qa-owned-token'), false);
+  assert.equal((await get('?profile=3')).status, 404);
+  assert.equal(requests.length, 3);
+  assert.equal((await get('?page=0')).status, 400);
+  f.actor('unconnected-owner');
+  assert.equal((await get()).status, 409);
+  f.actor(null);
+  assert.equal((await get()).status, 401);
+  assert.equal(requests.length, 3);
+  assert.deepEqual(ownerChecks, [owner, owner, 'unconnected-owner']);
+});
+
+test('Dotloop failures distinguish missing authorization from an empty account and mask provider errors', async (t) => {
+  const f = fixture();
+  f.stubs['server-only'] = {};
+  const { DotloopError } = f.load("lib/integrations/dotloop-lifecycle.ts");
+  let authorized = false;
+  f.stubs["@/lib/integrations/dotloop"] = {
+    getValidDotloopAccessToken: async () => {
+      if (!authorized) throw new DotloopError("dotloop_reconnect_required", 409);
+      return "qa-token";
+    },
+  };
+  const { GET } = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  const get = () => GET(new Request('https://myari.example.test/transactions'), {});
+  let providerResponse = Response.json({ error: 'private provider detail' }, { status: 403 });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => providerResponse);
+  assert.equal((await get()).status, 409);
+  assert.equal(fetch.mock.callCount(), 0);
+  authorized = true;
+  const denied = await get();
+  assert.equal(denied.status, 409);
+  assert.doesNotMatch(await denied.text(), /private provider detail/);
+  providerResponse = Response.json({ data: [] });
+  const empty = await get();
+  assert.equal(empty.status, 200);
+  assert.deepEqual((await empty.json()).data, { profiles: [], profileId: null, page: 1, hasNext: false, loops: [] });
+  providerResponse = Response.json({ error: 'private provider detail' });
+  const malformed = await get();
+  assert.equal(malformed.status, 502);
+  assert.doesNotMatch(await malformed.text(), /private provider detail/);
+});
 test('new accounts never inherit sample users, team, API keys, MFA or paid status',()=>{const d=fixture().load('lib/settings/defaults.ts').DEFAULT_SETTINGS;assert.equal(d.profile.fullName,'');assert.equal(d.profile.phone,'');assert.deepEqual(d.team,[]);assert.deepEqual(d.apiKeys,[]);assert.equal(d.security.twoFactorEnabled,false);assert.equal(d.billing.subscriptionStatus,'none')});
 test('Brand Kit validates links, colors, images and isolated storage paths',()=>{const {BrandKitSchema,ownedBrandPath,imageFileValid}=fixture().load('lib/settings/brand-kit.ts');assert.equal(BrandKitSchema.safeParse({website:'javascript:alert(1)'}).success,false);assert.equal(BrandKitSchema.safeParse({primaryColor:'red'}).success,false);assert.equal(ownedBrandPath('a','b/branding/file.png'),false);assert.equal(ownedBrandPath('a','a/branding/../file.png'),false);assert.equal(ownedBrandPath('a','a/branding/%2e%2e/file.png'),false);assert.equal(ownedBrandPath('a',`a/branding/${id(40)}.png`),true);assert.equal(imageFileValid('image/png',new Uint8Array([137,80,78,71,13,10,26,10])),true);assert.equal(imageFileValid('image/png',new TextEncoder().encode('<svg>')),false)});
 test('onboarding uses configuration evidence and does not assume providers are verified',()=>{const {emptyBrandKit,onboardingSteps}=fixture().load('lib/settings/brand-kit.ts');const base={kit:emptyBrandKit(),profileComplete:false,hasLender:false,hasTitle:false,twilioVerified:false,googleVerified:false,campaigns:0,contacts:0};assert.equal(onboardingSteps(base).filter(s=>s.done).length,0);const rows=onboardingSteps({...base,profileComplete:true,campaigns:1,contacts:1});assert.equal(rows.filter(s=>s.done).length,3);assert.equal(rows.find(s=>s.id==='twilio').done,false);assert.equal(rows.find(s=>s.id==='google').done,false)});
