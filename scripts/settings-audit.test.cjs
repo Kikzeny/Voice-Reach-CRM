@@ -1,5 +1,102 @@
 const assert=require('node:assert/strict'),test=require('node:test');const {fixture,id,owner}=require('./campaign-audit/harness.cjs');
 
+test('Dotloop transaction viewing uses the signed-in connection and validates requested profiles', async (t) => {
+  const f = fixture();
+  f.stubs['server-only'] = {};
+  const { DotloopError } = f.load("lib/integrations/dotloop-lifecycle.ts");
+  const ownerChecks = [];
+  f.stubs["@/lib/integrations/dotloop"] = {
+    getValidDotloopAccessToken: async (requestedOwner) => {
+      ownerChecks.push(requestedOwner);
+      if (requestedOwner !== owner) throw new DotloopError("dotloop_reconnect_required", 409);
+      return "qa-owned-token";
+    },
+  };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input);
+    requests.push(url);
+    assert.equal(init.headers.Authorization, 'Bearer qa-owned-token');
+    assert.equal(init.cache, 'no-store');
+    assert.equal(init.redirect, 'error');
+    if (url.pathname === '/public/v2/profile') {
+      return Response.json({ data: [{ id: 1, name: 'Other profile' }, { id: 2, name: 'Primary', default: true }] });
+    }
+    assert.equal(url.pathname, '/public/v2/profile/2/loop');
+    assert.equal(url.searchParams.get('batch_number'), '2');
+    assert.equal(url.searchParams.get('sort'), 'updated:desc');
+    return Response.json({ meta: { total: 45 }, data: [
+      { id: 12, name: 'Synthetic sale', status: 'UNDER_CONTRACT', loopUrl: 'https://www.dotloop.com/m/loop?viewId=12', documents: ['Private'] },
+      { id: 13, name: 'Synthetic purchase', loopUrl: 'https://dotloop.com.example.test/m/loop' },
+    ] });
+  });
+  const route = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  assert.equal(route.GET, undefined);
+  const listTransactions = (query = '', origin = 'https://myari.example.test') => route.POST(
+    new Request(`https://myari.example.test/transactions${query}`, {
+      method: 'POST', headers: origin ? { origin } : {},
+    }), {},
+  );
+
+  assert.equal((await listTransactions('', 'https://other.example.test')).status, 403);
+  assert.equal((await listTransactions('', null)).status, 403);
+  assert.deepEqual(ownerChecks, []);
+  assert.equal(requests.length, 0);
+
+  const result = await listTransactions('?page=2');
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
+  const { data } = await result.json();
+  assert.equal(data.profileId, 2);
+  assert.equal(data.hasNext, true);
+  assert.equal(data.loops[0].href, 'https://www.dotloop.com/m/loop?viewId=12');
+  assert.equal(data.loops[1].href, null);
+  assert.equal(JSON.stringify(data).includes('Private'), false);
+  assert.equal(JSON.stringify(data).includes('qa-owned-token'), false);
+  assert.equal((await listTransactions('?profile=3')).status, 404);
+  assert.equal(requests.length, 3);
+  assert.equal((await listTransactions('?page=0')).status, 400);
+  f.actor('unconnected-owner');
+  assert.equal((await listTransactions()).status, 409);
+  f.actor(null);
+  assert.equal((await listTransactions()).status, 401);
+  assert.equal(requests.length, 3);
+  assert.deepEqual(ownerChecks, [owner, owner, 'unconnected-owner']);
+});
+
+test('Dotloop failures distinguish missing authorization from an empty account and mask provider errors', async (t) => {
+  const f = fixture();
+  f.stubs['server-only'] = {};
+  const { DotloopError } = f.load("lib/integrations/dotloop-lifecycle.ts");
+  let authorized = false;
+  f.stubs["@/lib/integrations/dotloop"] = {
+    getValidDotloopAccessToken: async () => {
+      if (!authorized) throw new DotloopError("dotloop_reconnect_required", 409);
+      return "qa-token";
+    },
+  };
+  const { POST } = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  const listTransactions = () => POST(new Request('https://myari.example.test/transactions', {
+    method: 'POST', headers: { origin: 'https://myari.example.test' },
+  }), {});
+  let providerResponse = Response.json({ error: 'private provider detail' }, { status: 403 });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => providerResponse);
+  assert.equal((await listTransactions()).status, 409);
+  assert.equal(fetch.mock.callCount(), 0);
+  authorized = true;
+  const denied = await listTransactions();
+  assert.equal(denied.status, 409);
+  assert.doesNotMatch(await denied.text(), /private provider detail/);
+  providerResponse = Response.json({ data: [] });
+  const empty = await listTransactions();
+  assert.equal(empty.status, 200);
+  assert.deepEqual((await empty.json()).data, { profiles: [], profileId: null, page: 1, hasNext: false, loops: [] });
+  providerResponse = Response.json({ error: 'private provider detail' });
+  const malformed = await listTransactions();
+  assert.equal(malformed.status, 502);
+  assert.doesNotMatch(await malformed.text(), /private provider detail/);
+});
+
 test('a cardless trial can be paused without appearing canceled or eligible for a fresh checkout', async () => {
   const f = fixture();
   f.tables.audit_logs.push({ owner_id: owner, entity_type: 'billing', action: 'STRIPE_CUSTOMER', metadata: { customerId: 'cus_pause_fixture' } });

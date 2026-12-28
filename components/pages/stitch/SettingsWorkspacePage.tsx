@@ -5,6 +5,7 @@ import { AiUsagePanel } from "@/components/billing/ai-usage";
 import { BrandKitPanel } from "@/components/settings/brand-kit-panel";
 import { EditorialWorkspaceHero } from "@/components/layout/editorial-workspace-hero";
 import "@/components/settings/settings-premium.css";
+import { DotloopTransactions } from "@/components/settings/dotloop-transactions";
 import { ApiKeyModal } from "@/components/settings/api-key-modal";
 import { InAppBrowserBanner } from "@/components/auth/in-app-browser-banner";
 import { IntegrationConfigModal } from "@/components/settings/integration-config-modal";
@@ -913,8 +914,9 @@ function SettingsSession() {
                                 )}
                               />
                               {integration.connected
-                                ? integration.id === "google-calendar" ||
-                                  integration.id === "dotloop"
+                                ? integration.id === "dotloop"
+                                  ? "Authorization saved"
+                                  : integration.id === "google-calendar"
                                   ? "Authorization saved — verify sync"
                                   : "Configured — provider verification pending"
                                 : integration.id === "dotloop" ? integration.accountLabel ?? "Not connected" : "Not connected"}
@@ -944,7 +946,7 @@ function SettingsSession() {
                                   const response = await fetch("/api/integrations/dotloop/status", { method: "POST" });
                                   const result = await response.json();
                                   if (response.ok) setSettings(previous => previous ? { ...previous, integrations: previous.integrations.map(item => item.id === "dotloop" ? { ...item, connected: Boolean(result.connected), accountLabel: result.accountLabel ?? undefined } : item) } : previous);
-                                  showToast(response.ok && result.verified ? "Dotloop authorization verified. Transaction sync is not enabled." : "Dotloop needs attention. Retry or reconnect.");
+                                  showToast(response.ok && result.verified ? "Dotloop authorization verified. You can view transactions below." : "Dotloop needs attention. Retry or reconnect.");
                                 } catch { showToast("Could not verify Dotloop. Please retry."); }
                               })();
                             }}>Verify authorization</button>
@@ -1113,6 +1115,10 @@ function SettingsSession() {
                         )}
                       </div>
                     ))}
+                  {settings.integrations.some((integration) =>
+                    integration.id === "dotloop" && integration.connected &&
+                    (!search.trim() || integration.name.toLowerCase().includes(search.toLowerCase())),
+                  ) && <DotloopTransactions />}
                 </div>
               </LuxuryCard>
             </>

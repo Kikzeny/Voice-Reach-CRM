@@ -31,7 +31,8 @@
       "feat/owner-sms-confirmation-staging": false,
       "fix/owner-sms-readiness": false,
       "fix/dotloop-connection-security": false,
-      "release/dotloop-current-main": false
+      "release/dotloop-current-main": false,
+      "feat/dotloop-transaction-view": false
     }
   },
   "crons": [
