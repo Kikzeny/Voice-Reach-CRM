@@ -73,6 +73,7 @@ function SettingsSession() {
     billing: sharedBilling,
     lastUpgradedAt,
     subscriptionActive,
+    internalAccess,
   } = useUpgradePlan();
   const [billingVerified, setBillingVerified] = useState<boolean | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
@@ -327,6 +328,7 @@ function SettingsSession() {
       setSettings(data.settings);
       setSavedSnapshot(JSON.stringify(data.settings));
       saveSettingsLocal(data.settings, user?.id);
+      window.dispatchEvent(new CustomEvent("myari:settings-saved", { detail: { ownerId: user?.id } }));
       setProfileEditing(false);
       if (data.profileSync !== false) {
         await user?.reload?.().catch(() => undefined);
@@ -1344,16 +1346,16 @@ function SettingsSession() {
               <AiUsagePanel />
               <div className="mb-6 rounded-2xl border border-outline-variant/15 bg-champagne/40 p-6">
                 <p className="font-serif text-[24px] font-semibold text-ink">
-                  {settings.billing.subscriptionStatus === "active"
+                  {internalAccess ? "Internal · permanent complimentary access" : settings.billing.subscriptionStatus === "active"
                     ? settings.billing.planName
                     : "No active plan"}
                 </p>
                 <p className="text-[15px] text-slate-text">
-                  {settings.billing.subscriptionStatus === "active"
+                  {internalAccess ? "No trial expiration or recurring subscription required. Provider spending requires independent authorization and verified safeguards." : settings.billing.subscriptionStatus === "active"
                     ? `$${(settings.billing.billedAmount ?? settings.billing.monthlyPrice).toFixed(2)} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}`
                     : "Pay with Stripe to unlock your workspace"}
                 </p>
-                {planUsage ? (
+                {internalAccess ? <Link href="/dashboard/settings/internal-access" className="mt-4 block underline">Daily allowances, spending safeguards and usage →</Link> : planUsage ? (
                   <ul className="mt-4 space-y-3 text-[13px] text-slate-text">
                     <li className="flex justify-between gap-3">
                       <span>Contacts</span>
@@ -1412,6 +1414,7 @@ function SettingsSession() {
                 <button
                   type="button"
                   onClick={openUpgrade}
+                  hidden={internalAccess}
                   className="mt-4 rounded-full bg-rose-gold px-6 py-2.5 text-[14px] font-medium text-ivory"
                 >
                   {settings.billing.subscriptionStatus === "active"
@@ -1533,7 +1536,7 @@ function SettingsSession() {
             <h3 className="font-serif text-[20px] text-ink">Account status</h3>
             <dl className="settings-account-status">
               <div>
-                <dt>Subscription</dt>
+                <dt>{internalAccess ? "Stripe record (separate from internal access)" : "Subscription"}</dt>
                 <dd>
                   {settings.billing.subscriptionStatus || "Not available"}
                 </dd>
@@ -1615,14 +1618,14 @@ function SettingsSession() {
               Plan details
             </h3>
             <p className="font-serif text-[20px] font-semibold text-ink">
-              {billingVerified === false
+              {internalAccess ? "Internal · permanent access" : billingVerified === false
                 ? "Unable to verify plan"
                 : settings.billing.subscriptionStatus === "active"
                   ? settings.billing.planName
                   : "No active plan"}
             </p>
             <p className="text-[14px] text-slate-text">
-              {settings.billing.subscriptionStatus === "active"
+              {internalAccess ? "Complimentary product access. Existing Stripe history is preserved; no checkout is required." : settings.billing.subscriptionStatus === "active"
                 ? settings.billing.billedAmount !== undefined
                   ? `Stripe subscription: $${settings.billing.billedAmount} / ${settings.billing.billingPeriod === "yearly" ? "year" : "month"}. View invoices in Stripe.`
                   : `Catalog plan price: $${settings.billing.monthlyPrice} / month. View actual invoices in Stripe.`
@@ -1636,6 +1639,7 @@ function SettingsSession() {
             <button
               type="button"
               onClick={openUpgrade}
+              hidden={internalAccess}
               className="mt-4 w-full rounded-full bg-rose-gold py-3 text-[14px] font-medium text-ivory"
             >
               {subscriptionActive ? "Change plan" : "Choose a plan & pay"}

@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { AssistantFailure } from "./store";
 export function assistantEnabled(owner: string) {
   return (
@@ -10,6 +11,7 @@ export function assistantEnabled(owner: string) {
   );
 }
 export async function assistantAccess(owner: string) {
+  if(await hasInternalAccess(owner))return true;
   if (assistantEnabled(owner)) return true;
   if (
     process.env.ASSISTANT_V2_ENABLED === "true" &&

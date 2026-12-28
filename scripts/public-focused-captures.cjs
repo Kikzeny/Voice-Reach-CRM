@@ -123,7 +123,7 @@ const { chromium } = require("playwright"),
     );
     await page.evaluate(() => document.fonts.ready);
     const body = await page.locator("body").innerText();
-    assert.match(body, /Automation sequence/);
+    assert.match(body, /The relationship journey/i);
     assert.match(body, /Casual search-status SMS/);
     assert.match(body, /Low-pressure availability VM/);
     await page

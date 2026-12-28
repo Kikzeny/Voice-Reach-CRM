@@ -1,6 +1,6 @@
 # Dotloop connection security — reviewed release plan
 
-Status: development only. No deployment, Supabase changes, key generation, token reads, rotation or revocation performed. Base: main 258f6a669736369d756979c65a35878d0c0dbcc3. Branch: fix/dotloop-connection-security. Automatic branch deployment disabled in vercel.json.
+Status: development only. No deployment, Supabase changes, key generation, token reads, rotation or revocation performed. Reconciled with MyARI main 92ff40fd20a76295066ff165f1b178b3829c750c. Branch: fix/dotloop-connection-security. Automatic branch deployment disabled in vercel.json.
 
 ## Security impact
 
@@ -18,7 +18,7 @@ Repository-wide consumer inspection found only Dotloop uses integration_connecti
 
 ## Exact SQL and ordering
 
-The exact approval artifact is production.sql in this directory. It is deliberately outside supabase/migrations to prevent accidental automated application. The installed CLI could not generate a migration file because its configuration directory is on a read-only home filesystem; no timestamp was invented. After review, promote these exact bytes through the authorized migration workflow and verify SHA-256, without rerunning schema-integrations.sql.
+Production already has the separate permission-only repair. The remaining reviewed artifact is oauth-schema-only.sql in this directory, SHA-256 0ca6e4880f39166e38bc671a6b3344946c178cc8161dfb677d3520104a6d6cf8. It is outside supabase/migrations so deployment cannot apply it automatically. Before a separately authorized execution, verify its checksum and the target baseline. Keep historical production.sql and schema-integrations.sql out of that execution.
 
 1. Recheck main/reviewed commit, table definition, grants, policies, consumers and no active OAuth operations.
 2. Independently confirm a fresh completed backup/PITR point for the approved project; record timestamp and recovery procedure. Prior November 9 backup evidence is historical, not a newly verified recovery point.
@@ -31,7 +31,7 @@ The exact approval artifact is production.sql in this directory. It is deliberat
 
 ## Statements and preservation
 
-Immediate SQL changes: DROP POLICY removes only the permissive authorization rule; REVOKE removes privileges; ALTER drops access_token NOT NULL and adds encrypted/state/lease fields and a consistency constraint; CREATE FUNCTION adds four narrowly scoped RPCs. No immediate DELETE/TRUNCATE or data UPDATE is executed by applying the file. Existing rows/legacy token values are preserved and default to reconnect_required. UPDATE/DELETE statements inside RPC bodies execute only on explicit later server/operator operations with owner/provider/version/lease predicates. ON CONFLICT authorization replacement clears old plaintext only for the selected owner's connection.
+The prior permission-only repair removed broad client grants and the permissive authorization policy. The remaining SQL adds encrypted, state and lease fields, a consistency constraint, and four service-role RPCs. No immediate DELETE/TRUNCATE or data UPDATE is executed by applying the file. Existing rows/legacy token values are preserved and default to reconnect_required. UPDATE/DELETE statements inside RPC bodies execute only on explicit later server/operator operations with owner/provider/version/lease predicates. ON CONFLICT authorization replacement clears old plaintext only for the selected owner's connection.
 
 ## Legacy credential handling and incident response
 

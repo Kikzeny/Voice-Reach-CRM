@@ -6,6 +6,7 @@ export async function ownedRows<T>(
   ownerId: string,
   campaignId?: string,
   extra: Record<string, string> = {},
+  idColumn = "id",
 ): Promise<T[]> {
   const all: T[] = [];
   const seen = new Set<string>();
@@ -16,7 +17,7 @@ export async function ownedRows<T>(
       .from(table)
       .select(columns, { count: "exact" })
       .eq("owner_id", ownerId)
-      .order("id", { ascending: true })
+      .order(idColumn, { ascending: true })
       .range(offset, offset + size - 1);
     if (campaignId) q = q.eq("campaign_id", campaignId);
     for (const [key, value] of Object.entries(extra)) q = q.eq(key, value);
@@ -33,11 +34,12 @@ export async function ownedRows<T>(
     expected = count;
     const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
     for (const row of rows) {
-      if (typeof row.id !== "string" || seen.has(row.id))
+      const id = row[idColumn];
+      if (typeof id !== "string" || seen.has(id))
         throw new Error(
           "Campaign information is temporarily unavailable. Please try again.",
         );
-      seen.add(row.id);
+      seen.add(id);
     }
     all.push(...(rows as unknown as T[]));
     if (all.length > expected || (!rows.length && all.length < expected))

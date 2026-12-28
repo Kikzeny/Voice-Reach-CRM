@@ -7,6 +7,8 @@ export type EmailAttachmentPayload = {
 };
 
 export type SendRequest = {
+  /** Untrusted classification request: the delivery boundary re-renders and verifies owned context. */
+  ownerSmsService?: import("@/lib/messaging/owner-sms/service-context").OwnerServiceContext;
   approvedMessage?: ApprovedMessage;
   ownerId?: string;
   contactId?: string;

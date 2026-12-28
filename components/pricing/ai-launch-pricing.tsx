@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LandingPricing } from "@/components/landing/landing-pricing";
 import Link from "next/link";
 import {
+  AI_LAUNCH_PLANS,
   AI_LIMITS,
   AI_CAPABILITY_LABELS,
   AI_PLUS_MONTHLY_DIFFERENCE,
@@ -12,30 +13,33 @@ import type { publicAiLaunch } from "@/lib/billing/ai/launch";
 export function AiLaunchPricing({
   launch,
 }: {
-  launch: NonNullable<ReturnType<typeof publicAiLaunch>>;
+  launch: ReturnType<typeof publicAiLaunch>;
 }) {
+  const [crmPeriod, setCrmPeriod] = useState<"monthly" | "yearly">("monthly");
   const [choice, setChoice] = useState<"crm" | "ai">("crm");
   return (
     <>
       <div
         className="landing-shell approved-billing"
-        role="group"
-        aria-label="Subscription choice"
+        style={{ paddingBlockStart: "1.5rem" }}
       >
-        <button
-          aria-pressed={choice === "crm"}
-          onClick={() => setChoice("crm")}
-        >
-          CRM Only
-        </button>
-        <button aria-pressed={choice === "ai"} onClick={() => setChoice("ai")}>
-          CRM + AI
-        </button>
+        <div role="group" aria-label="Subscription choice">
+          <button
+            type="button"
+            aria-pressed={choice === "crm"}
+            onClick={() => setChoice("crm")}
+          >
+            Standard CRM
+          </button>
+          <button type="button" aria-pressed={choice === "ai"} onClick={() => setChoice("ai")}>
+            CRM + AI
+          </button>
+        </div>
       </div>
       {choice === "crm" ? (
-        <LandingPricing />
+        <LandingPricing initialPeriod={crmPeriod} onPeriodChange={setCrmPeriod} />
       ) : (
-        <section className="approved-pricing landing-shell">
+        <section id="pricing" className="approved-pricing landing-shell">
           <div className="approved-pricing-intro">
             <div>
               <h2>Choose your plan.</h2>
@@ -46,7 +50,7 @@ export function AiLaunchPricing({
             </div>
           </div>
           <div className="approved-plan-grid">
-            {launch.plans.map((plan) => (
+            {(launch?.plans ?? AI_LAUNCH_PLANS).map((plan) => (
               <article
                 key={plan.id}
                 className={`approved-plan ${plan.id === "growth" ? "approved-plan-featured" : ""}`}
@@ -56,7 +60,7 @@ export function AiLaunchPricing({
                 )}
                 <header>
                   <h3>{plan.name}</h3>
-                  <p>{underlyingCrm(plan.id).description}</p>
+                  <p>{plan.id === "pro" ? "High-volume agent" : underlyingCrm(plan.id).description}</p>
                 </header>
                 <div className="approved-price">
                   <strong>${plan.monthly}</strong>
@@ -70,29 +74,29 @@ export function AiLaunchPricing({
                     {underlyingCrm(plan.id).contactLimit?.toLocaleString()}{" "}
                     contacts
                   </li>
-                  <li>
-                    {underlyingCrm(plan.id).usersIncluded} included CRM users
-                  </li>
+                  <li>Single-user workspace today</li>
                   <li>
                     Existing {underlyingCrm(plan.id).name} CRM capabilities
                   </li>
                   <li>CRM-aware drafting, tasks and calendar preparation</li>
                   <li>Private flyer/document drafts and AI Command Center</li>
                 </ul>
-                <Link
-                  className="approved-plan-cta"
-                  href={`/dashboard/settings?tab=billing&aiPlan=${plan.id}`}
-                >
-                  Review {plan.name} →
-                </Link>
+                {launch && (
+                  <Link
+                    className="approved-plan-cta"
+                    href={`/dashboard/settings?tab=billing&aiPlan=${plan.id}`}
+                  >
+                    Review {plan.name} →
+                  </Link>
+                )}
               </article>
             ))}
           </div>
-          <p>{launch.terms}</p>
+          {launch ? <p>{launch.terms}</p> : <p>CRM + AI checkout is not open yet.</p>}
           <p>
             AI Plus is included in these total monthly prices: $
-            {AI_PLUS_MONTHLY_DIFFERENCE}/month more than the corresponding CRM
-            Only plan. Choose one subscription, not both. No separate AI fee.
+            {AI_PLUS_MONTHLY_DIFFERENCE}/month more than the corresponding Standard CRM
+            plan.
             Existing subscriptions and annual billing remain unchanged.
           </p>
           <details className="reviews-referrals">
@@ -123,7 +127,7 @@ export function AiLaunchPricing({
             </div>
             <p>
               Audio is metered in actual processed seconds, rounded up to one
-              second. AI plans are billed monthly. CRM Only annual billing
+              second. AI plans are billed monthly. Standard CRM annual billing
               remains available.
             </p>
           </details>

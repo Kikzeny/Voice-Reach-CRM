@@ -1,0 +1,626 @@
+[
+  {
+    "title": "A clearer buying budget",
+    "intro": "A home budget is more useful when it includes ownership costs beyond the asking price.",
+    "questions": [
+      "Which ongoing costs should I compare?",
+      "Which figures need a lender or insurance quote?",
+      "What payment leaves room for my other priorities?"
+    ],
+    "conversion": "Offer an optional budget conversation to an inquiry that specifically asks about affordability.",
+    "engagement": "Send a past client a general ownership-cost checklist without guessing their finances.",
+    "productivity": "Create a reusable checklist of budget categories, without storing account numbers."
+  },
+  {
+    "title": "Your first conversation with a lender",
+    "intro": "Understanding the financing process can make the next property decision less confusing.",
+    "questions": [
+      "What does this approval actually cover?",
+      "When does the information need updating?",
+      "Who can explain the loan's terms and costs?"
+    ],
+    "conversion": "Ask a financing-focused prospect which lender question remains unanswered before suggesting a consultation.",
+    "engagement": "Share an educational reminder that individual loan advice belongs with a licensed lender.",
+    "productivity": "Keep a verified lender-contact list and disclose relevant referral relationships."
+  },
+  {
+    "title": "Priorities before property tours",
+    "intro": "A useful search starts with how a home needs to work for your daily life.",
+    "questions": [
+      "Which three features are essential?",
+      "Which preferences could I trade for something more important?",
+      "What did the last tour teach me?"
+    ],
+    "conversion": "Invite a browsing prospect to choose three search priorities instead of asking whether they are ready to buy.",
+    "engagement": "Ask a former buyer whether their home's most useful feature surprised them.",
+    "productivity": "Standardize a short discovery recap that clients can correct."
+  },
+  {
+    "title": "Looking beyond a listing price",
+    "intro": "Two similarly priced properties can create different ownership commitments.",
+    "questions": [
+      "What costs differ between these properties?",
+      "Which condition questions remain open?",
+      "Which estimates need specialist confirmation?"
+    ],
+    "conversion": "Offer a comparison worksheet when a prospect is deciding between actual shortlisted homes.",
+    "engagement": "Provide a general guide to comparing ownership costs, without estimating the client's equity.",
+    "productivity": "Use the same comparison categories across property reviews to avoid inconsistent notes."
+  },
+  {
+    "title": "Making an offer thoughtfully",
+    "intro": "An offer combines several decisions that deserve a clear explanation before approval.",
+    "questions": [
+      "Which terms matter besides price?",
+      "What are the relevant deadlines?",
+      "What happens if a contingency is not satisfied?"
+    ],
+    "conversion": "Ask an offer-stage buyer which term they want explained before proposing a next meeting.",
+    "engagement": "Share an original plain-language explanation of offer components, without recalling private contract terms.",
+    "productivity": "Build a deadline checklist from signed agreements rather than generic assumptions."
+  },
+  {
+    "title": "Understanding earnest money",
+    "intro": "A deposit deserves clear instructions and independently verified payment details.",
+    "questions": [
+      "Where does the contract specify the deposit?",
+      "Who is the verified escrow contact?",
+      "How will receipt be confirmed?"
+    ],
+    "conversion": "Offer a short explanation of deposit logistics to a buyer who has asked about next steps.",
+    "engagement": "Send a general wire-fraud reminder with no account details or payment links.",
+    "productivity": "Store verified professional contact methods separately from unverified emailed instructions."
+  },
+  {
+    "title": "Planning inspections",
+    "intro": "An inspection is an opportunity to investigate property questions with qualified professionals.",
+    "questions": [
+      "What inspection is appropriate for this concern?",
+      "Which deadline applies?",
+      "Who can interpret specialist findings?"
+    ],
+    "conversion": "Help an inspection-focused inquiry identify one unresolved condition question and the appropriate professional.",
+    "engagement": "Offer a seasonal reminder to consult qualified specialists about maintenance concerns.",
+    "productivity": "Keep inspection appointments, reports and response deadlines distinct in the transaction checklist."
+  },
+  {
+    "title": "Appraisal and inspection are different",
+    "intro": "These two processes answer different questions and should not be treated as interchangeable.",
+    "questions": [
+      "What question does the appraisal address?",
+      "What does the inspection investigate?",
+      "Who explains financing implications?"
+    ],
+    "conversion": "Use a simple appraisal-versus-inspection explanation when a prospect confuses the two.",
+    "engagement": "Share an educational comparison without implying a current property value.",
+    "productivity": "Prepare a small glossary that separates valuation, condition and financing concepts."
+  },
+  {
+    "title": "The final walkthrough",
+    "intro": "A final review works best when everyone knows what is being checked and why.",
+    "questions": [
+      "What did the agreement include?",
+      "Which repairs need confirmation?",
+      "Who handles an unresolved concern?"
+    ],
+    "conversion": "Offer a closing-preparation consultation to a buyer who has requested help understanding the sequence.",
+    "engagement": "Ask a former client which move-day checklist item they found most useful.",
+    "productivity": "Use an agreement-specific walkthrough checklist and avoid copying old property details."
+  },
+  {
+    "title": "A calmer closing day",
+    "intro": "Closing involves practical coordination as well as documents and numbers.",
+    "questions": [
+      "What should I bring?",
+      "How do I verify payment instructions?",
+      "When does possession actually transfer?"
+    ],
+    "conversion": "Answer the prospect's actual closing question before inviting them to a broader consultation.",
+    "engagement": "Offer a post-move resource list only if the client would find it useful.",
+    "productivity": "Confirm appointment, possession and key-delivery details in one concise handoff."
+  },
+  {
+    "title": "Questions for condominium ownership",
+    "intro": "Association documents can contain important information about costs, restrictions and responsibilities.",
+    "questions": [
+      "Which documents are available?",
+      "Are there assessments or restrictions to investigate?",
+      "Who can interpret uncertain provisions?"
+    ],
+    "conversion": "Offer to organize a condominium buyer's document questions instead of promising an easy approval.",
+    "engagement": "Share general association-document education without making claims about the client's association.",
+    "productivity": "Track document-review deadlines separately from ordinary follow-up tasks."
+  },
+  {
+    "title": "A rental search with less friction",
+    "intro": "Clear criteria and verified application information can make a rental search more practical.",
+    "questions": [
+      "What documents does this application request?",
+      "Which fees and lease terms need clarification?",
+      "Who decides approval?"
+    ],
+    "conversion": "Respond to a renter's specific availability or application question before requesting more information.",
+    "engagement": "Ask a former renter whether they would welcome future housing education and record the answer.",
+    "productivity": "Keep application requirements current and avoid collecting sensitive documents in campaign notes."
+  },
+  {
+    "title": "Commercial space and business needs",
+    "intro": "A commercial search should begin with the work the space must support.",
+    "questions": [
+      "What use must be permitted?",
+      "Which occupancy costs should I compare?",
+      "Who needs to confirm feasibility?"
+    ],
+    "conversion": "Invite a commercial prospect to describe one operational requirement before proposing properties.",
+    "engagement": "Offer an educational occupancy-cost checklist to a business client who has requested resources.",
+    "productivity": "Keep zoning, use, access and financial feasibility questions in separate review categories."
+  },
+  {
+    "title": "A seller's planning conversation",
+    "intro": "A useful sale plan starts with your objectives, timing and questions rather than a predetermined package.",
+    "questions": [
+      "What outcome matters most to me?",
+      "Which timing constraints are real?",
+      "Which services and decisions need explanation?"
+    ],
+    "conversion": "Offer a low-pressure planning conversation in response to a seller's stated timing question.",
+    "engagement": "Ask whether a former seller would like an ownership or moving resource for their current situation.",
+    "productivity": "Send a written meeting recap that separates agreed actions from optional suggestions."
+  },
+  {
+    "title": "Pricing evidence in context",
+    "intro": "Comparable properties are evidence to interpret, not a promise of a particular result.",
+    "questions": [
+      "Why was each comparable chosen?",
+      "How does condition or timing differ?",
+      "When should the evidence be reviewed again?"
+    ],
+    "conversion": "Offer an explanation of comparable selection when a seller asks how pricing is determined.",
+    "engagement": "Share a general pricing-method guide without presenting an unsolicited valuation as fact.",
+    "productivity": "Document the reason for each comparable so later reviews remain understandable."
+  },
+  {
+    "title": "Preparing for listing photography",
+    "intro": "Thoughtful preparation can help photographs describe a property clearly and respectfully.",
+    "questions": [
+      "Which spaces need better lighting?",
+      "What private information should be removed?",
+      "Have the final images been checked for accuracy?"
+    ],
+    "conversion": "Give a prospective seller a short, practical photo-preparation checklist without requiring a meeting first.",
+    "engagement": "Share a privacy-conscious home photography tip using an original or licensed image.",
+    "productivity": "Create a repeatable image review for personal documents, security details and factual accuracy."
+  },
+  {
+    "title": "An accurate property description",
+    "intro": "The most useful listing language helps readers understand verified property features.",
+    "questions": [
+      "Which claims can be checked?",
+      "Are measurements and improvements documented?",
+      "Does the description avoid assumptions about occupants?"
+    ],
+    "conversion": "Answer a property inquiry with verified details and one useful clarification question.",
+    "engagement": "Invite a past client to suggest a general property feature topic for future educational content.",
+    "productivity": "Replace unsupported superlatives in draft descriptions with specific observable facts."
+  },
+  {
+    "title": "A coordinated listing launch",
+    "intro": "A launch is stronger when information, access and response handling are ready together.",
+    "questions": [
+      "Have I approved the public materials?",
+      "Are showing instructions current?",
+      "Who will handle inquiries?"
+    ],
+    "conversion": "Explain the concrete launch checklist to a seller who asks what happens after signing.",
+    "engagement": "Share an original overview of the listing launch process, clearly labeled education.",
+    "productivity": "Run a final link, photograph and contact-detail check before distributing approved materials."
+  },
+  {
+    "title": "Feedback without overreaction",
+    "intro": "Showing feedback is useful when patterns are separated from isolated opinions.",
+    "questions": [
+      "Which comments repeat?",
+      "What information is verified?",
+      "What adjustment is supported by evidence?"
+    ],
+    "conversion": "Offer to explain how showing feedback will be collected and presented to a prospective seller.",
+    "engagement": "Ask a former seller which update format was easiest to understand.",
+    "productivity": "Summarize themes without copying private buyer details into broad marketing notes."
+  },
+  {
+    "title": "An open house with clear expectations",
+    "intro": "Good preparation helps visitors understand the property and choose whether further contact is useful.",
+    "questions": [
+      "What property information is verified?",
+      "What contact is optional?",
+      "What follow-up have I actually requested?"
+    ],
+    "conversion": "Answer an attendee's specific property question and ask permission before a later conversation.",
+    "engagement": "Share an open-house preparation guide without implying their home is for sale.",
+    "productivity": "Separate attendance records from marketing consent and respect each person's choice."
+  },
+  {
+    "title": "Comparing written offers",
+    "intro": "The strongest offer for a seller's objectives may depend on more than the headline price.",
+    "questions": [
+      "What financing and contingencies apply?",
+      "How do timing and deposits differ?",
+      "Which risks need professional advice?"
+    ],
+    "conversion": "Offer a simple terms-comparison explanation when a seller asks about multiple offers.",
+    "engagement": "Provide an educational offer-comparison checklist with no private examples.",
+    "productivity": "Use consistent comparison fields and record the seller's actual decision, not an inferred preference."
+  },
+  {
+    "title": "When a price review makes sense",
+    "intro": "A price conversation should use updated evidence and actual listing activity.",
+    "questions": [
+      "What changed since launch?",
+      "What does the activity actually show?",
+      "Which practical options are available?"
+    ],
+    "conversion": "Invite a seller with a pricing question to review the evidence and its limits, without guaranteeing a result.",
+    "engagement": "Send a general explanation of price-review triggers only to clients who welcome market education.",
+    "productivity": "Set a review date and evidence criteria rather than reacting to every individual comment."
+  },
+  {
+    "title": "Repair discussions after inspection",
+    "intro": "Repair conversations need a clear issue, a reliable estimate where appropriate and documented decisions.",
+    "questions": [
+      "What finding is being discussed?",
+      "Who can estimate or evaluate it?",
+      "What does the signed agreement require?"
+    ],
+    "conversion": "Help an interested buyer understand the inspection-response process without predicting a negotiation outcome.",
+    "engagement": "Offer a general guide to choosing qualified maintenance professionals.",
+    "productivity": "Keep specialist findings, client decisions and executed amendments clearly separated."
+  },
+  {
+    "title": "Coordinating a sale and a purchase",
+    "intro": "Two connected transactions benefit from one realistic timeline and contingency plan.",
+    "questions": [
+      "Which deadline depends on the other transaction?",
+      "What financing scenario needs review?",
+      "What temporary arrangements should I investigate?"
+    ],
+    "conversion": "Offer a timing-map discussion to a prospect who says they need to sell before buying.",
+    "engagement": "Share an original planning worksheet for a future move, without assuming the client intends to move.",
+    "productivity": "Maintain one deadline overview while preserving each transaction's separate records."
+  },
+  {
+    "title": "Managing a move from a distance",
+    "intro": "Clear authorizations and reliable updates matter when an owner cannot attend every step.",
+    "questions": [
+      "Who may make decisions?",
+      "How will access be authorized?",
+      "Which items need my signature?"
+    ],
+    "conversion": "Ask a remote prospect which coordination problem is most important before describing services.",
+    "engagement": "Offer a verified resource introduction only after asking permission to share contact information.",
+    "productivity": "Use a concise weekly decision log rather than long unstructured message threads."
+  },
+  {
+    "title": "The first weeks after a move",
+    "intro": "A useful post-closing conversation focuses on the help the client actually wants.",
+    "questions": [
+      "Which promised item is still outstanding?",
+      "Would a relevant resource be helpful?",
+      "How should future contact work?"
+    ],
+    "conversion": "Complete a promised resource delivery before asking a warm contact for another conversation.",
+    "engagement": "Ask what practical question remains after the move and avoid assuming satisfaction.",
+    "productivity": "Review outstanding handoff commitments and mark only genuinely completed items as done."
+  },
+  {
+    "title": "Ownership anniversaries with meaning",
+    "intro": "An anniversary can be a natural moment to reflect without turning every message into a sales pitch.",
+    "questions": [
+      "Is the recorded date correct?",
+      "Would an ownership resource help?",
+      "Has my preferred contact frequency changed?"
+    ],
+    "conversion": "Ask an anniversary respondent whether there is one housing question they would like help exploring.",
+    "engagement": "Send a personal note only when the date and communication permission are verified.",
+    "productivity": "Check recorded closing dates before scheduling anniversary outreach."
+  },
+  {
+    "title": "Choosing useful future updates",
+    "intro": "A client's preferences can change, and useful communication starts with asking rather than assuming.",
+    "questions": [
+      "Which subjects are useful?",
+      "Which channel do I prefer?",
+      "How often would I welcome contact?"
+    ],
+    "conversion": "Offer clear topic and channel choices to a prospect who wants information but no immediate appointment.",
+    "engagement": "Invite past clients to revise their preferences without requiring a sales conversation.",
+    "productivity": "Keep service requests, marketing permission and suppression records separate and accurate."
+  },
+  {
+    "title": "Professional introductions with care",
+    "intro": "A relevant introduction should serve the client's stated need and respect their privacy.",
+    "questions": [
+      "May my contact details be shared?",
+      "Are relevant relationships disclosed?",
+      "Can I choose another professional?"
+    ],
+    "conversion": "Offer an introduction only when it answers a prospect's actual question and they agree to it.",
+    "engagement": "Check whether a requested introduction was useful without asking for confidential professional advice.",
+    "productivity": "Verify professional contact information and disclosure requirements before reusing an introduction template."
+  },
+  {
+    "title": "An honest client review",
+    "intro": "Helpful feedback can improve service, whether or not a client chooses to post publicly.",
+    "questions": [
+      "Is a review optional?",
+      "Can I share candid feedback privately?",
+      "Where is the correct review link?"
+    ],
+    "conversion": "Respond constructively to a prospect's concern about service quality with accurate process information, not invented testimonials.",
+    "engagement": "Send a neutral optional review request consistent with saved preferences.",
+    "productivity": "Keep private service feedback out of public replies and marketing examples."
+  },
+  {
+    "title": "Reconnecting respectfully",
+    "intro": "A thoughtful reconnection gives someone a useful reason to reply and an easy way to decline.",
+    "questions": [
+      "What did I previously ask about?",
+      "Is continued contact welcome?",
+      "What specific resource would help now?"
+    ],
+    "conversion": "Reference a real previous question, offer one relevant answer and make pausing contact easy.",
+    "engagement": "Ask whether the former client's priorities or preferred contact frequency have changed.",
+    "productivity": "Review the last exchange and suppression status before scheduling another touch."
+  },
+  {
+    "title": "A useful move checklist",
+    "intro": "A checklist is most useful when it matches the actual move date and the client's chosen tasks.",
+    "questions": [
+      "Which appointments are confirmed?",
+      "Which address changes can I handle securely?",
+      "Which reminders do I want?"
+    ],
+    "conversion": "Offer a practical moving checklist to a timing-focused inquiry before proposing broader services.",
+    "engagement": "Provide a requested checklist and let the client decide which reminders to receive.",
+    "productivity": "Distinguish confirmed appointments from suggested tasks in move-related notes."
+  },
+  {
+    "title": "Maintenance questions for a professional",
+    "intro": "General education can help owners ask better questions without pretending to diagnose a property.",
+    "questions": [
+      "What guidance fits this property type?",
+      "Who is qualified to evaluate the concern?",
+      "Which advice is general rather than property-specific?"
+    ],
+    "conversion": "Respond to a condition question by identifying the appropriate professional instead of promising an easy repair.",
+    "engagement": "Share a general maintenance question checklist with reliable original source links where used.",
+    "productivity": "Maintain a small reviewed resource list rather than copying unverified repair advice."
+  },
+  {
+    "title": "Insurance information early in a search",
+    "intro": "Insurance details can affect ownership decisions and deserve property-specific professional attention.",
+    "questions": [
+      "Is this an estimate or a bound policy?",
+      "Which exclusions need explanation?",
+      "What information must be verified for this property?"
+    ],
+    "conversion": "Offer to help organize a buyer's insurance questions without acting as an insurance adviser.",
+    "engagement": "Send an educational reminder to review coverage questions with the client's insurance professional.",
+    "productivity": "Track the relevant information deadline without storing full policy documents in ordinary campaign notes."
+  },
+  {
+    "title": "Understanding property tax information",
+    "intro": "A prior tax bill does not necessarily describe a future owner's obligation.",
+    "questions": [
+      "Which public authority is the source?",
+      "Could reassessment or eligibility change the result?",
+      "Who can provide personalized tax advice?"
+    ],
+    "conversion": "Answer a property-tax inquiry with the official source and a clear limit on what the figure establishes.",
+    "engagement": "Share a general tax-information verification checklist rather than predicting a client's assessment.",
+    "productivity": "Record source dates and distinguish verified bills from estimates."
+  },
+  {
+    "title": "Association documents worth reading",
+    "intro": "Association ownership involves shared rules, costs and responsibilities that should be reviewed directly.",
+    "questions": [
+      "What current documents are available?",
+      "Which recurring and special charges apply?",
+      "Do restrictions affect my intended use?"
+    ],
+    "conversion": "Ask a condominium prospect which association question matters most and help locate the relevant document.",
+    "engagement": "Offer an association-record organization checklist without interpreting a particular association's finances.",
+    "productivity": "Keep document access, review deadlines and unanswered questions in a simple checklist."
+  },
+  {
+    "title": "A stop-and-call approach to wire fraud",
+    "intro": "Unexpected payment instructions should be verified independently through a trusted contact method.",
+    "questions": [
+      "Is this the closing professional's known number?",
+      "Was a payment change independently verified?",
+      "What should I do before proceeding?"
+    ],
+    "conversion": "Give a closing-focused prospect a practical fraud-awareness checklist without requesting account information.",
+    "engagement": "Share a concise safety reminder using no transaction-specific details or payment links.",
+    "productivity": "Put the verified contact method in the handoff checklist before money is due."
+  },
+  {
+    "title": "Keeping personal information private",
+    "intro": "Good service does not require putting every sensitive detail into an ordinary message or note.",
+    "questions": [
+      "What information is genuinely necessary?",
+      "Which secure document workflow should I use?",
+      "Who is authorized to receive it?"
+    ],
+    "conversion": "Explain the secure document process when a prospect asks how private information will be handled.",
+    "engagement": "Invite clients to use approved channels for sensitive documents rather than ordinary campaign replies.",
+    "productivity": "Review draft examples for identification, account details and unnecessary personal information."
+  },
+  {
+    "title": "Communication by choice",
+    "intro": "Useful follow-up respects what a person actually agreed to receive.",
+    "questions": [
+      "Who is sending the message?",
+      "Is this service or marketing contact?",
+      "How can I withdraw permission?"
+    ],
+    "conversion": "Ask a new inquiry which channel and topic they want before proposing a follow-up sequence.",
+    "engagement": "Make preference updates and withdrawal straightforward without pressuring for continued contact.",
+    "productivity": "Check consent evidence and suppression status before any marketing audience is approved."
+  },
+  {
+    "title": "Property language that welcomes fairly",
+    "intro": "Accurate property information describes features without deciding who should live there.",
+    "questions": [
+      "Does the message describe the property?",
+      "Are personal-characteristic assumptions avoided?",
+      "Where can uncertain requirements be checked?"
+    ],
+    "conversion": "Answer inquiries consistently using verified property facts and the same service process.",
+    "engagement": "Share an original example of feature-based listing language using synthetic property details.",
+    "productivity": "Review public descriptions and targeting against applicable fair housing requirements."
+  },
+  {
+    "title": "Information in a format that works",
+    "intro": "Clear communication includes asking how someone can most easily receive and review it.",
+    "questions": [
+      "Which format is readable for me?",
+      "Would another channel be easier?",
+      "What information still needs explanation?"
+    ],
+    "conversion": "Offer a practical alternative when a prospect has difficulty using the proposed channel.",
+    "engagement": "Ask former clients whether future resources should use a different format or frequency.",
+    "productivity": "Check document readability, captions and accessible appointment instructions before distribution."
+  },
+  {
+    "title": "One useful question for your next newsletter",
+    "intro": "A focused educational update is more useful than a collection of unverified market claims.",
+    "questions": [
+      "What question is the message answering?",
+      "Which facts need attribution?",
+      "What optional next step is available?"
+    ],
+    "conversion": "Respond to a newsletter reply with the information requested, rather than automatically enrolling the person elsewhere.",
+    "engagement": "Invite past clients to choose a topic they would find useful in a later edition.",
+    "productivity": "Review subject, body, source date and intended audience together before approval."
+  },
+  {
+    "title": "Reading a market update carefully",
+    "intro": "A statistic needs a geography, reporting period and definition before it can guide a conversation.",
+    "questions": [
+      "What area and property type does it cover?",
+      "When was it published?",
+      "What does the measure actually count?"
+    ],
+    "conversion": "Offer to explain a report's definitions when a prospect asks whether a headline applies to their situation.",
+    "engagement": "Send the original authorized report link with a short explanation of its scope and date.",
+    "productivity": "Keep source, publication date and reporting period beside every reused market fact."
+  },
+  {
+    "title": "Mortgage headlines and personal decisions",
+    "intro": "A published mortgage average is different from an individual lender's offer.",
+    "questions": [
+      "What type of figure is this?",
+      "When was it published?",
+      "Who can explain terms for my own situation?"
+    ],
+    "conversion": "Direct an interested prospect to a licensed lender for personalized scenarios without promising future rates.",
+    "engagement": "Share an educational distinction between an average and a quote, without claiming a current rate.",
+    "productivity": "Label rate sources and dates and remove unsupported forecasts from drafts."
+  },
+  {
+    "title": "Turning a client question into education",
+    "intro": "A recurring question can inspire a useful explanation without exposing the person who asked it.",
+    "questions": [
+      "Can this be explained without private details?",
+      "What is the most useful next question?",
+      "Where does professional advice belong?"
+    ],
+    "conversion": "Offer a concise original answer to the prospect's actual question before requesting an appointment.",
+    "engagement": "Ask past clients which general topic they wish had been clearer during their transaction.",
+    "productivity": "Maintain an anonymized question list and remove details that could identify a client."
+  },
+  {
+    "title": "A property story grounded in facts",
+    "intro": "The best property story explains how a verified feature can be used, without inventing a lifestyle guarantee.",
+    "questions": [
+      "Is the feature verified?",
+      "Is the photograph of this property?",
+      "Is the listing status current?"
+    ],
+    "conversion": "Answer a listing inquiry with the requested feature information and one relevant next question.",
+    "engagement": "Share a general feature explanation using licensed or original imagery, not a past client's private photographs.",
+    "productivity": "Check image permission, factual claims and current availability before posting."
+  },
+  {
+    "title": "A helpful local resource guide",
+    "intro": "Practical local information should come from current, identifiable sources and the client's needs.",
+    "questions": [
+      "Which official source confirms the detail?",
+      "When was it checked?",
+      "Does the guide avoid demographic assumptions?"
+    ],
+    "conversion": "Offer one relevant official resource when an inquiry raises a concrete access or service question.",
+    "engagement": "Invite a past client to suggest a useful resource correction without disclosing their location history.",
+    "productivity": "Record verification dates for hours, access rules and links that can change."
+  },
+  {
+    "title": "A clear short-form explanation",
+    "intro": "A brief video or post works best when it answers one question and acknowledges its limits.",
+    "questions": [
+      "What is the single takeaway?",
+      "Are captions and text readable?",
+      "Which source or professional can explain more?"
+    ],
+    "conversion": "Send a relevant educational explanation only when it answers the person's requested question.",
+    "engagement": "Offer a choice of short educational topics rather than unsolicited personalized advice.",
+    "productivity": "Check captions, background documents and image or music permissions before publishing."
+  },
+  {
+    "title": "Trustworthy email subjects",
+    "intro": "A subject line should accurately prepare the reader for the message inside.",
+    "questions": [
+      "Does the subject match the content?",
+      "Is urgency genuine?",
+      "Can I identify the sending business?"
+    ],
+    "conversion": "Use a specific subject that answers the prospect's actual inquiry, without fake reply markers.",
+    "engagement": "Invite topic preferences in a clearly identified business email where marketing permission exists.",
+    "productivity": "Review the subject beside the opening sentence before approving a campaign draft."
+  },
+  {
+    "title": "A next step that is easy to understand",
+    "intro": "A useful invitation explains what will happen and lets the recipient choose.",
+    "questions": [
+      "What exactly am I being asked to do?",
+      "What happens after I respond?",
+      "Is the invitation optional?"
+    ],
+    "conversion": "Offer one relevant next step with real availability instead of multiple competing requests.",
+    "engagement": "Ask whether a specific resource or check-in would be useful and honor a decline.",
+    "productivity": "Verify that every call to action can actually be fulfilled before publishing it."
+  },
+  {
+    "title": "Business decisions from real evidence",
+    "intro": "Useful performance reviews separate inquiries, conversations and completed outcomes.",
+    "questions": [
+      "Are these figures from the same period?",
+      "What records are missing?",
+      "Which decision is supported by the evidence?"
+    ],
+    "conversion": "Review documented inquiry-to-conversation outcomes before changing an intake approach.",
+    "engagement": "Ask a small, consented client group one specific service-feedback question.",
+    "productivity": "Use confirmed expenses and transaction records rather than invented return-on-investment estimates."
+  },
+  {
+    "title": "A purposeful quarterly reset",
+    "intro": "A useful business or moving plan can change when real priorities and circumstances change.",
+    "questions": [
+      "What progress is actually confirmed?",
+      "Which assumption should I revisit?",
+      "What is one realistic next step?"
+    ],
+    "conversion": "Invite a prospect who requested a later check-in to revisit their own stated timing, without inventing urgency.",
+    "engagement": "Ask whether an earlier resource is still useful or whether the client prefers to pause updates.",
+    "productivity": "Compare actual results with the same-period goal and choose one measurable process improvement."
+  }
+]

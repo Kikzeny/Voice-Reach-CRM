@@ -6,7 +6,7 @@ import {
   activatePendingTrialIfNeeded,
   stashPlanFromQuery,
 } from "@/lib/billing/activate-trial-client";
-import { clearPendingPlan } from "@/lib/billing/pending-plan";
+import { clearPendingPlan, pendingCheckoutSession } from "@/lib/billing/pending-plan";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AUTH_AFTER_URL } from "@/lib/clerk-env";
 import { FOUNDING_100 } from "@/lib/marketing/founding";
@@ -22,6 +22,7 @@ export function ClerkSignUp() {
   const sessionId = searchParams.get("session_id");
   const planParam = searchParams.get("plan");
   const billingParam = searchParams.get("billing");
+  const signupStarted = useRef(false);
   const attributionSent = useRef(false);
   const trialActivated = useRef(false);
 
@@ -32,11 +33,13 @@ export function ClerkSignUp() {
   // After new sign-up: attach paid session if present
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (sessionId) {
-      window.sessionStorage.setItem("ari_checkout_session_id", sessionId);
+    let id = sessionId;
+    try {
+      if (id) window.sessionStorage.setItem("ari_checkout_session_id", id);
+      else id = pendingCheckoutSession();
+    } catch {
+      // A checkout ID in the current URL remains usable in private browsing.
     }
-    const id =
-      sessionId || window.sessionStorage.getItem("ari_checkout_session_id");
     if (!id || !isSignedIn) return;
 
     void (async () => {
@@ -52,7 +55,7 @@ export function ClerkSignUp() {
             planPrice?: number;
             trialing?: boolean;
           };
-          window.sessionStorage.removeItem("ari_checkout_session_id");
+          try { window.sessionStorage.removeItem("ari_checkout_session_id"); } catch { /* optional cache */ }
           clearPendingPlan();
           if (data.planId && data.trialing) {
             handleTrialClaimSuccess({
@@ -70,7 +73,7 @@ export function ClerkSignUp() {
 
   // Cardless trial: start Stripe subscription after account exists (legacy checkout sessions still use claim above)
   useEffect(() => {
-    if (!isSignedIn || sessionId || trialActivated.current) return;
+    if (!isSignedIn || sessionId || pendingCheckoutSession() || trialActivated.current) return;
     void (async () => {
       const ok = await activatePendingTrialIfNeeded();
       if (ok) trialActivated.current = true;
@@ -80,7 +83,6 @@ export function ClerkSignUp() {
   useEffect(() => {
     if (!isSignedIn || attributionSent.current) return;
     attributionSent.current = true;
-    trackMarketingEvent("signup_started", { flow: "clerk" });
     const utm = readUtmAttribution();
     void fetch("/api/marketing/attribution", {
       method: "POST",
@@ -114,7 +116,14 @@ export function ClerkSignUp() {
   }
 
   return (
-    <div className="auth-credential-card">
+    <div
+      className="auth-credential-card"
+      onInputCapture={() => {
+        if (signupStarted.current) return;
+        signupStarted.current = true;
+        trackMarketingEvent("signup_started", { flow: "clerk" });
+      }}
+    >
       <div className="mb-6">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-taupe">
           {FOUNDING_100.name} · {FOUNDING_100.trialDays}-day free trial

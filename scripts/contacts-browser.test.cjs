@@ -42,6 +42,16 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await page.locator('.contacts-hero-quote').innerText(),'Every connection holds potential.');
   await page.screenshot({path:path.join(tmp,`contacts-initial-${width}.png`),fullPage:false});
   await page.locator('.contact-preview').screenshot({path:path.join(tmp,`contacts-panel-${width}.png`)});
+  // Real Contacts integration: view controls preserve the existing list and filters.
+  await page.getByRole('button',{name:'Pipeline',exact:true}).click();
+  await page.getByRole('region',{name:'Contact pipeline',exact:true}).waitFor();
+  await page.getByLabel('Cold leads count',{exact:true}).filter({hasText:'30'}).waitFor();
+  assert.equal(await page.getByLabel('Active leads count',{exact:true}).innerText(),'1');
+  assert.equal(await page.getByLabel('Past clients count',{exact:true}).innerText(),'1');
+  assert(new URL(page.url()).searchParams.get('view')==='pipeline');
+  fs.mkdirSync(path.join(root,'docs/contacts-pipeline/screenshots'),{recursive:true});
+  await page.getByRole('region',{name:'Contact pipeline',exact:true}).screenshot({path:path.join(root,`docs/contacts-pipeline/screenshots/contacts-pipeline-${width}.png`)});
+  await page.getByRole('button',{name:'List',exact:true}).click();
   await expectCount(25);
   const toggle=page.getByRole('button',{name:'Filters',exact:true});if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
   // Native dropdown keyboard open/select/close and URL-backed state.

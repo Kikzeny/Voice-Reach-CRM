@@ -155,3 +155,9 @@ export const capabilityInformation: Record<string, { title: string; description:
   organize: { title: "Summarize & Organize", description: "Turn notes and conversations into clear next steps.", explanation: "Select a contact or topic and review a summary grounded in retrieved notes. Task or CRM changes are proposals for review; a summary alone does not modify your records." },
   referral: { title: "Past-Client Relationships", description: "Prepare warm check-ins and referral conversations.", explanation: "Draft appreciation, referral and honest-review outreach for past clients. MyARI asks for your verified review destination and avoids incentives or requests for only positive reviews. Nothing is enrolled or sent by drafting." },
 };
+
+/** Switching untouched suggestions is safe. Protect any user edits or dictation. */
+export function wouldReplaceDraft(command: string, next: string) {
+  return command.trim().length > 0 && command !== next &&
+    !workspaceActions.some(action => action.prompt === command);
+}

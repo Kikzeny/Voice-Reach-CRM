@@ -47,7 +47,7 @@ function trackProgress(current: number, duration: number, fired: Set<number>) {
       trackMarketingEvent(
         milestone === 100 ? "demo_video_complete" : "demo_video_progress",
         {
-          location: "landing",
+          location: window.location.pathname.startsWith("/resources/") ? window.location.pathname : "landing",
           percent: milestone,
         },
       );
@@ -62,7 +62,7 @@ export function DemoVideo({
   const [loadError, setLoadError] = useState(false);
   const progressFired = useRef(new Set<number>());
   const onPlay = () =>
-    trackMarketingEvent("demo_video_play", { location: "landing" });
+    trackMarketingEvent("demo_video_play", { location: window.location.pathname.startsWith("/resources/") ? window.location.pathname : "landing" });
   const externalUrl =
     DEMO_VIDEO_URL && isExternalEmbed(DEMO_VIDEO_URL) ? DEMO_VIDEO_URL : null;
   const directUrl =

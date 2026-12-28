@@ -1,3 +1,5 @@
+import { referralProvider } from "./referral";
+import { isMarketingQaSession } from "./qa";
 export type UtmParams = {
   utm_source?: string;
   utm_medium?: string;
@@ -38,20 +40,30 @@ export function hasUtm(params: UtmParams) {
 }
 
 export function saveUtmAttribution(extra?: Partial<UtmParams>) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isMarketingQaSession()) return;
   const fromUrl = parseUtmFromSearch(window.location.search);
-  if (!hasUtm(fromUrl) && !extra) return;
+  const navigation = performance.getEntriesByType("navigation")[0];
+  const provider = (!navigation || new URL(navigation.name).pathname === window.location.pathname)
+    ? referralProvider(document.referrer) : undefined;
+  const path = window.location.pathname;
+  const eligible = /^\/(?:resources|features)(?:\/[a-z0-9-]+)?$/.test(path) ||
+    ["/", "/playbook", "/pricing", "/contact", "/lead-follow-up", "/real-estate-crm", "/realtor-lead-follow-up", "/lead-reactivation", "/crm-for-small-business"].includes(path);
+  if (!hasUtm(fromUrl) && !extra && !(eligible && provider)) return;
 
-  const existing = readUtmAttribution();
+  const existing = extra ? readUtmAttribution() : {};
   const merged: UtmParams = {
     ...existing,
     ...fromUrl,
     ...extra,
     captured_at: new Date().toISOString(),
     landing_path: extra?.landing_path ?? window.location.pathname,
-    referrer: extra?.referrer ?? (document.referrer || undefined),
+    referrer: extra?.referrer ?? provider,
   };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  } catch {
+    // Storage can be disabled. Marketing pages must still work.
+  }
 }
 
 export function readUtmAttribution(): UtmParams {

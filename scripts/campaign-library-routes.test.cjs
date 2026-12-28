@@ -51,6 +51,7 @@ function fixture() {
       { id: "contact-b", owner_id: "b", first_name: "Private" },
     ],
     audit_logs: [],
+    campaign_editor_drafts: [],
     campaign_step_runs: [],
     engagement_events: [],
   };
@@ -159,6 +160,8 @@ function fixture() {
       },
     },
   };
+  stubs["server-only"]={};
+  stubs["@/lib/billing/internal/service"]={hasInternalAccess:async()=>false,internalPaidActivityIssue:async()=>null};
   function load(file) {
     file = path.resolve(root, file);
     if (!path.extname(file)) file += ".ts";
@@ -372,3 +375,13 @@ test("incomplete pages and duplicate primary keys fail closed", async () => {
 });
 
 test('installing an existing playbook reports existing state without changing live execution',async()=>{const f=fixture();f.tables.campaigns[0].name='Cold Lead Re-engagement';f.tables.campaigns[0].status='sending';const route=f.load('app/api/campaigns/from-template/route.ts');const res=await route.POST(new Request('http://qa/api/campaigns/from-template',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({templateKey:'cold-lead-reengage',createAutomation:false})}),{});const json=await res.json();assert.equal(json.alreadyExisted,true);assert.equal(f.tables.campaigns[0].status,'sending');assert.equal(f.calls.some(c=>c.service==='persistSteps'),false);});
+
+test("removed drafts disappear from the owner library and direct preview", async () => {
+  const f = fixture();
+  f.tables.campaign_editor_drafts.push({ campaign_id: id, owner_id: "a", state: "removed" });
+  const list = await f.load("app/api/campaigns/library/route.ts").GET(request, {});
+  assert.equal((await list.json()).campaigns.some(campaign => campaign.id === id), false);
+  const preview = await f.load("app/api/campaigns/library/[campaignId]/route.ts").GET(request, context(id));
+  assert.equal(preview.status, 404);
+  assert.equal(f.tables.campaigns.some(campaign => campaign.id === id), true);
+});

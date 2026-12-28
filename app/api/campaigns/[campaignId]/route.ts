@@ -1,3 +1,4 @@
+import { isRemovedCampaignDraft } from "@/lib/campaigns/library-server";
 import { readDelivery } from "@/lib/delivery/store";
 import { summarizeDelivery } from "@/lib/delivery/metrics";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
@@ -35,6 +36,7 @@ export const GET = withApiHandler<RouteContext>(async (_request, context) => {
   const invalid = requireCampaignUuid(campaignId);
   if (invalid) return invalid;
 
+  if (await isRemovedCampaignDraft(ownerId, campaignId)) return apiError("Campaign not found.", { status: 404 });
   const [campaignRes, stepsRes, recipientsRes, runsRes, engagementRes] =
     await Promise.all([
       supabaseAdmin

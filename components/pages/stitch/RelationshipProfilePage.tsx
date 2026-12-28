@@ -1,4 +1,6 @@
 "use client";
+import { GrowthContactLink } from "@/components/growth/access";
+import { CustomerCareHistory } from "@/components/crm/customer-care-history";
 import { ContactReviewsPanel } from "@/components/reviews/contact-reviews-panel";
 
 import { AiLauncherButton } from "@/components/ai/ai-launcher-button";
@@ -219,6 +221,8 @@ function OwnedRelationshipProfile({ contactId }: RelationshipProfilePageProps) {
         </div>
       </LuxuryCard>
 
+      {apiContact && !isDemo && <GrowthContactLink contactId={apiContact.id}/>}
+      {apiContact && !isDemo && <CustomerCareHistory key={apiContact.id} contactId={apiContact.id} />}
       {apiContact && !isDemo && <ContactReviewsPanel key={apiContact.id} contactId={apiContact.id}/>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <LuxuryCard padding="lg" className="lg:col-span-5">

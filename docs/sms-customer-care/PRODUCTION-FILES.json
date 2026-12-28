@@ -1,0 +1,26 @@
+{
+  "executionAuthorized": false,
+  "providerChangesAuthorized": false,
+  "liveTestAuthorized": false,
+  "order": [
+    {
+      "file": "00_tollfree_compatibility.sql",
+      "sha256": "a0385d14906d7853ef6352d7541656cc89fb49352868f8b30c981fbc8e88dd05"
+    },
+    {
+      "file": "833-schema.proposed.sql",
+      "sha256": "54e88dac05e5dfc2d06be6a4d24d6e204ce993fa5ec8b705c7391156ab5ceab4"
+    },
+    {
+      "file": "02-business.approval.sql",
+      "sha256": "1ccb7d028eac6bb1ae5e8caa83b77f22c76f3d71bc992777bd7c2f3673bd0b2f"
+    },
+    {
+      "file": "03-assignment.approval.sql",
+      "sha256": "431c2b467e8faa5851fdf7b77eb39752b0cc23b5e490fbcfc6354e08627dec71"
+    }
+  ],
+  "privateOperatorStep": "After business and before assignment: existing installCredential with approved app keyring; no plaintext credential SQL in package",
+  "activationPolicy": "Not generated; actual rates, opening spend, recipient/context/hash and ceiling unapproved/unverified",
+  "privateAccountParameter": "Exact owner-provided AC held only in private approval packet; set reviewed session parameter before assignment SQL"
+}

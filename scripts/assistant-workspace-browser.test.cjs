@@ -13,6 +13,7 @@ const fs = require("node:fs"),
   const build = await esbuild.build({
     entryPoints: [path.join(fixture, "entry.jsx")],
     bundle: true,
+    loader: { ".css": "empty" },
     write: false,
     jsx: "automatic",
     tsconfig: path.join(root, "tsconfig.json"),
@@ -270,7 +271,7 @@ const fs = require("node:fs"),
                   method === "DELETE"
                     ? "Proposal rejected. Nothing saved."
                     : "Campaign draft saved. No enrollment or sending.",
-                href: "/dashboard/campaigns",
+                href: `/dashboard/campaigns?edit=${id}`,
               },
             };
             outcomes.set(id, result);
@@ -305,7 +306,14 @@ const fs = require("node:fs"),
         await page.getByLabel("More Assistant tools", { exact: true }).click();
         await page.getByRole("button", { name, exact: true }).click();
       };
-      await page.goto(origin + "/dashboard/assistant");
+      if (width === 1920 || width === 390) {
+        const start = width === 1920 ? "/dashboard/campaigns" : "/dashboard/contacts";
+        await page.goto(origin + start);
+        await page.getByRole("button", {name: "Open Assistant", exact: true}).click();
+        await page.waitForURL("**/dashboard/assistant");
+        assert.equal(await page.locator("#crm-draft").inputValue(), "Keep my draft");
+        console.log("PASS Assistant launch and retained CRM input", start, width);
+      } else await page.goto(origin + "/dashboard/assistant");
       await page
         .getByRole("heading", { name: /how can I help you today/ })
         .waitFor({ timeout: 8000 })
@@ -412,6 +420,12 @@ const fs = require("node:fs"),
       await page.goBack();
       await page.waitForURL("**/dashboard/assistant");
       checks += 2;
+      const draft = page.getByRole("textbox", { name: "Assistant command" });
+      await draft.fill("Keep this draft");
+      await page.getByRole("button", { name: /CRM search/ }).click();
+      const replaceDialog = page.getByRole("dialog", { name: "Confirm Assistant action" });
+      await replaceDialog.getByRole("button", { name: "Cancel" }).click();
+      assert.equal(await draft.inputValue(), "Keep this draft");
       await page
         .getByRole("button", { name: "Create a campaign", exact: false })
         .first()
@@ -419,6 +433,9 @@ const fs = require("node:fs"),
       assert.equal(calls, 0);
       checks++;
       const command = page.getByRole("textbox", { name: "Assistant command" });
+      assert.equal(await command.inputValue(), "Keep this draft");
+      await replaceDialog.getByRole("button", { name: "Continue" }).click();
+      assert.equal(calls, 0);
       assert.match(await command.inputValue(), /21-day/);
       await page.locator(".aw-composer-actions summary").click();
       await page
@@ -487,7 +504,7 @@ const fs = require("node:fs"),
       checks++;
       await command.fill("Make the messages warmer, but keep this unsent.");
       await clickTool("Expanded Overlay");
-      await page.waitForURL(/\/dashboard(?:\/concierge)?$/);
+      await page.waitForURL(/\/dashboard(?:\/(?:concierge|campaigns|contacts))?$/);
       assert.equal(
         await command.inputValue(),
         "Make the messages warmer, but keep this unsent.",
@@ -506,7 +523,7 @@ const fs = require("node:fs"),
         "Make the messages warmer, but keep this unsent.",
       );
       await page.goForward();
-      await page.waitForURL(/\/dashboard(?:\/concierge)?$/);
+      await page.waitForURL(/\/dashboard(?:\/(?:concierge|campaigns|contacts))?$/);
       checks++;
       await clickTool("Expanded Overlay");
       assert.equal(
@@ -603,10 +620,9 @@ const fs = require("node:fs"),
       await page
         .getByRole("button", { name: "Prepare edited preview", exact: true })
         .click();
-      await page
-        .locator(".assistant-preview")
-        .getByText("A warmer synthetic message.", { exact: false })
-        .count();
+      const revisedStep = page.locator(".assistant-preview .aw-campaign-sequence details").first();
+      if (!(await revisedStep.locator(".assistant-copy").isVisible())) await revisedStep.locator("summary").click();
+      assert.equal(await revisedStep.locator(".assistant-copy").innerText(), "A warmer synthetic message. Reply STOP to opt out.");
       checks++;
       assert.equal(
         await page
@@ -631,6 +647,12 @@ const fs = require("node:fs"),
           .count(),
         0,
       );
+      checks++;
+      const created = page.getByRole("link", {name: "Open created record", exact: true});
+
+      const approval = writes.filter(w => w.path === "/api/assistant/approve" && w.method === "POST").at(-1);
+      assert.equal(await created.getAttribute("href"), `/dashboard/campaigns?edit=${approval.body.proposalId}`);
+      assert.equal(proposals.get(approval.body.proposalId).action.steps[0].description, "A warmer synthetic message. Reply STOP to opt out.");
       checks++;
       await page.addInitScript(() => {
         window.__welcomeFlashed = false;
@@ -661,6 +683,8 @@ const fs = require("node:fs"),
         await page
           .getByRole("button", { name: "History", exact: true })
           .click();
+      assert.equal(await page.locator('.aw-shortcuts a[href="/dashboard/campaigns"]').count(), 1);
+      checks++;
       const olderId = "11111111-1111-4111-8111-111111111111";
       chats.set(sessionOwner + olderId, [{ role: "user", content: "Older conversation to organize" }]);
       await page.getByRole("button", { name: "Refresh history", exact: true }).click();

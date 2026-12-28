@@ -346,9 +346,13 @@ test("campaign save uses separate draft mode with no enrollment, activation, or 
       ],
     },
     p = await f.load("lib/assistant/proposals.ts").prepareAction(owner, a);
-  await f
+  const outcome = await f
     .load("lib/assistant/execution.ts")
     .executeApproved(owner, p.id, p.digest);
+  assert.equal(outcome.state, "completed");
+  assert.equal(outcome.result.recordId, id(82));
+  assert.equal(outcome.result.href, `/dashboard/campaigns?edit=${id(82)}`);
+  assert.equal(captured.campaign.steps[0].description, a.steps[0].description);
   assert.equal(captured.action, "template");
   assert.equal(captured.enrollAllEligible, false);
   assert.equal(captured.campaign.provider, "mock");
@@ -974,4 +978,14 @@ test("buyer preference reads retain authorized base notes when optional columns 
   assert.equal(result.records[0].notes,"Synthetic courtyard preference");assert.equal(result.expandedPreferencesAvailable,false);assert.match(result.limitation,/unknown/);
   await assert.rejects(buyerPreferences(owner,id(9)),/Contact not found/);
   errorCode="42501";await assert.rejects(buyerPreferences(owner,id(2)),/could not be verified/);
+});
+
+test("Assistant shortcuts protect typed and dictated drafts without prompting for unchanged suggestions", () => {
+  const { wouldReplaceDraft, workspaceActions } = fixture().load("lib/assistant/workspace-ui.ts");
+  const [first, second] = workspaceActions;
+  assert.equal(wouldReplaceDraft("   ", first.prompt), false);
+  assert.equal(wouldReplaceDraft(second.prompt, first.prompt), false);
+  assert.equal(wouldReplaceDraft("same", "same"), false);
+  assert.equal(wouldReplaceDraft("Unsent CRM note", first.prompt), true);
+  assert.equal(wouldReplaceDraft(first.prompt + "\nDictated detail", second.prompt), true);
 });

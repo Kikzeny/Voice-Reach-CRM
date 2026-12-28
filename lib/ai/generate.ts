@@ -1,3 +1,4 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
 import {
   normalizeAiOutput,
   parseJsonFromLlm,
@@ -13,7 +14,7 @@ import {
 /**
  * Template generator. Replace the body with OpenAI/Claude when ready:
  *
- *   const response = await fetch("https://api.openai.com/v1/chat/completions", { ... })
+ *   const response = await internalProviderFetch("https://api.openai.com/v1/chat/completions", { ... })
  *
  * For now this returns deterministic, on-brand drafts so the UI is fully usable.
  */
@@ -37,7 +38,7 @@ async function generateWithClaude(
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await internalProviderFetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -27,6 +27,9 @@ const LEGAL_PATHS = [
   "/refunds",
   "/dpa",
   "/sms-consent",
+  "/sms-consent/kikrealty",
+  "/sms-consent/kikrealty/privacy",
+  "/sms-consent/kikrealty/terms",
 ] as const;
 
 /** All indexable marketing and legal paths (no trailing slashes). */

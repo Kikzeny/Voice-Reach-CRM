@@ -1,3 +1,4 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
 import { z } from "zod";
 import { AssistantFailure } from "./store";
 export type ProviderMessage = {
@@ -58,7 +59,7 @@ export const claudeProvider: ReasoningProvider = {
       );
     let response: Response;
     try {
-      response = await fetch("https://api.anthropic.com/v1/messages", {
+      response = await internalProviderFetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -162,7 +163,7 @@ export const openaiProvider: ReasoningProvider = {
     let response: Response | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        response = await fetch("https://api.openai.com/v1/responses", {
+        response = await internalProviderFetch("https://api.openai.com/v1/responses", {
           method: "POST",
           headers: {
             "content-type": "application/json",

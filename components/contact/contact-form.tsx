@@ -28,14 +28,6 @@ export function ContactForm({
     setFallbackEmail(null);
 
     const isBrokerageDemo = subject.toLowerCase().includes("brokerage");
-    trackMarketingEvent(
-      isBrokerageDemo ? "brokerage_demo_request" : "contact_form_submit",
-      {
-        location: "contact-form",
-        subject,
-      },
-    );
-
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
@@ -50,6 +42,7 @@ export function ContactForm({
 
       if (response.ok && (json.ok || json.success)) {
         setStatus("success");
+        trackMarketingEvent(isBrokerageDemo ? "brokerage_demo_request" : "contact_form_submit", { location: "contact-form" });
         setName("");
         setEmail("");
         setMessage("");

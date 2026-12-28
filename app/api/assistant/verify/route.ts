@@ -1,3 +1,4 @@
+import { internalProviderFetch,withInternalAi,stableInternalOperation } from "@/lib/billing/internal/execution";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { auth, clerkClient } from "@clerk/nextjs/server";
@@ -75,7 +76,7 @@ export const POST = withApiHandler(async (request) => {
   const denied = requireProbeSecret(request);
   if (denied) return denied;
 
-  await requireUserId();
+  const ownerId=await requireUserId();
 
   const block = assistantPreflightMustStayDisabled();
   if (block) {
@@ -85,7 +86,7 @@ export const POST = withApiHandler(async (request) => {
     });
   }
 
-  const openai = await probeOpenAiResponses();
+  const openai = await withInternalAi(ownerId,await stableInternalOperation(request),()=>probeOpenAiResponses(process.env,(input,init)=>internalProviderFetch(input instanceof Request?input.url:String(input),init??{})));
   if (!openai.success) {
     return apiError("OpenAI Responses probe did not succeed.", {
       status: openai.configured ? 502 : 503,

@@ -31,6 +31,7 @@ type AiAssistantState = {
     goal?: string;
   };
   brief?: string;
+  launchBrief?: string;
   mode: "overlay" | "workspace";
   tool: "assistant" | "legacy";
 };
@@ -70,12 +71,23 @@ function OwnedAiAssistantProvider({ children }: { children: ReactNode }) {
   });
 
   const openAssistant = useCallback((params: Partial<AiAssistantState>) => {
-    setState((prev) => ({
-      ...prev,
-      ...params,
-      mode: params.mode === "overlay" ? "overlay" : "workspace",
-      open: true,
-    }));
+    setState((prev) => {
+      // Only an explicit launch prompt may seed chat. Typing in the
+      // standalone draft tool must never copy that draft into chat.
+      const launch = params.context || params.task || params.brief !== undefined;
+      const context = params.context ?? (launch ? { tone: "luxury" as const } : prev.context);
+      const changed = context.contactId !== prev.context.contactId ||
+        context.campaignName !== prev.context.campaignName;
+      return {
+        ...prev,
+        ...params,
+        context,
+        brief: params.brief ?? (changed ? undefined : prev.brief),
+        launchBrief: launch ? params.brief : prev.launchBrief,
+        mode: params.mode === "overlay" ? "overlay" : "workspace",
+        open: true,
+      };
+    });
   }, []);
 
   const closeAssistant = useCallback(() => {

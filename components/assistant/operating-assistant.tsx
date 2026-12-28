@@ -24,6 +24,7 @@ import { WorkspaceIcon } from "./workspace-icon";
 import { SourceResults } from "./source-results";
 import {
   workspaceActions,
+  wouldReplaceDraft,
   capabilityInformation,
   conversationId,
   conversationPointerKey,
@@ -93,6 +94,14 @@ export function OperatingAssistant({
     >([]),
     [provider, setProvider] = useState(""),
     [usage, setUsage] = useState("");
+  const studioEntry = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fullRoute || studioEntry.current === owner) return;
+    studioEntry.current = owner;
+    if (new URLSearchParams(window.location.search).get("create") === "flyer") {
+      setCommand(current => current || workspaceActions.find(action => action.id === "flyer")!.prompt);
+    }
+  }, [fullRoute, owner]);
   const controller = useRef<AbortController | null>(null),
     active = useRef(true);
   useEffect(() => {
@@ -142,11 +151,11 @@ export function OperatingAssistant({
   }, [owner]);
   const lastBrief = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (state.open && state.brief && lastBrief.current !== state.brief) {
-      lastBrief.current = state.brief;
-      setCommand((current) => current || state.brief || "");
+    if (state.open && state.launchBrief && lastBrief.current !== state.launchBrief) {
+      lastBrief.current = state.launchBrief;
+      setCommand((current) => current || state.launchBrief || "");
     }
-  }, [state.open, state.brief]);
+  }, [state.open, state.launchBrief]);
   const history = useCallback(async () => {
     try {
       const r = await fetch("/api/assistant/history", {
@@ -441,11 +450,22 @@ export function OperatingAssistant({
     } finally { setBusy(false); }
   }
   function choosePrompt(prompt: string) {
-    if (legacyOpen) onReturn?.();
-    setCommand(prompt);
-    panel.current
-      ?.querySelector<HTMLTextAreaElement>('[aria-label="Assistant command"]')
-      ?.focus();
+    if (busy || dictationBusy) return;
+    const apply = () => {
+      if (legacyOpen) onReturn?.();
+      setCommand(prompt);
+      requestAnimationFrame(() => panel.current
+        ?.querySelector<HTMLTextAreaElement>('[aria-label="Assistant command"]')
+        ?.focus());
+    };
+    if (wouldReplaceDraft(command, prompt)) {
+      setConfirmation({
+        message: "Replace your unsent text with this suggestion? Cancel to keep your draft.",
+        accept: apply,
+      });
+      return;
+    }
+    apply();
   }
   function openConcierge() {
     if (dictationBusy) {
@@ -907,9 +927,9 @@ export function OperatingAssistant({
                     : `Context: ${section}`}
                 </span>
                 <button
-                  disabled={busy}
+                  disabled={busy || dictationBusy}
                   onClick={() =>
-                    setCommand(
+                    choosePrompt(
                       workspaceActions.find((a) => a.id === "search")!.prompt,
                     )
                   }

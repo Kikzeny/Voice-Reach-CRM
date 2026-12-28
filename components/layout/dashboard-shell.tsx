@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspaceBrandProvider } from "@/components/branding/workspace-brand-provider";
+import { GrowthAccessProvider } from "@/components/growth/access";
 import { AiAssistantProvider } from "@/components/ai/ai-assistant-context";
 import { AiAssistantSidebar } from "@/components/ai/ai-assistant-sidebar";
 import { AiFloatingButton } from "@/components/ai/ai-launcher-button";
@@ -153,82 +155,86 @@ export function DashboardShell({ children }: DashboardShellProps) {
     : "box-border block min-h-screen w-full overflow-x-hidden px-4 pb-12 pt-[4.5rem] max-md:pb-4 lg:ml-64 lg:w-[calc(100%-16rem)] lg:px-margin-desktop lg:pt-24";
 
   return (
-    <UpgradePlanProvider>
-      <StartTrialTracker />
-      <AiAssistantProvider>
-        <DashboardHeaderProvider
-          searchPlaceholder={config.searchPlaceholder}
-          showQuickCreate={config.showQuickCreate ?? true}
-          onMenuClick={() => setMobileNavOpen(true)}
-        >
-          <div
-            className={
-              normalizedPath === "/dashboard"
-                ? "dashboard-luxury min-h-screen bg-cream text-on-surface"
-                : normalizedPath === "/dashboard/contacts"
-                  ? "contacts-luxury min-h-screen bg-cream text-on-surface"
-                  : "min-h-screen bg-cream text-on-surface"
-            }
-          >
-            <DashboardSidebar
-              mobileOpen={mobileNavOpen}
-              onMobileClose={() => setMobileNavOpen(false)}
-            />
-            <main className={`${mainClass} dashboard-main`}>
-              <SetupBanner />
-              {isPropertyFinderRoute ||
-              isCampaignLibraryRoute ||
-              [
-                "/dashboard/notes",
-                "/dashboard/tasks",
+    <WorkspaceBrandProvider>
+      <UpgradePlanProvider>
+        <StartTrialTracker />
+        <AiAssistantProvider>
+          <GrowthAccessProvider>
+            <DashboardHeaderProvider
+              searchPlaceholder={config.searchPlaceholder}
+              showQuickCreate={config.showQuickCreate ?? true}
+              onMenuClick={() => setMobileNavOpen(true)}
+            >
+              <div
+                className={
+                  normalizedPath === "/dashboard"
+                    ? "dashboard-luxury min-h-screen bg-cream text-on-surface"
+                    : normalizedPath === "/dashboard/contacts"
+                      ? "contacts-luxury min-h-screen bg-cream text-on-surface"
+                      : "min-h-screen bg-cream text-on-surface"
+                }
+              >
+                <DashboardSidebar
+                  mobileOpen={mobileNavOpen}
+                  onMobileClose={() => setMobileNavOpen(false)}
+                />
+                <main className={`${mainClass} dashboard-main`}>
+                  <SetupBanner />
+                  {isPropertyFinderRoute ||
+                  isCampaignLibraryRoute ||
+                  [
+                    "/dashboard/notes",
+                    "/dashboard/tasks",
+                    "/dashboard/activity",
+                    "/dashboard/voice-scripts",
+                    "/dashboard/settings",
+                    "/dashboard/assistant",
+                    "/dashboard/concierge",
+                    "/dashboard/admin/concierge",
+                  ].includes(normalizedPath) ? (
+                    <div className={DASHBOARD_MAIN_COLUMN}>{children}</div>
+                  ) : (
+                    <div className={DASHBOARD_MAIN_COLUMN}>
+                      <div
+                        id="dashboard-hero-mount"
+                        className={DASHBOARD_HERO_SLOT}
+                      >
+                        {normalizedPath ===
+                        "/dashboard/contacts" ? null : normalizedPath ===
+                          "/dashboard" ? (
+                          <DashboardLuxuryHero />
+                        ) : isCalendarRoute ? (
+                          <CalendarPageHero />
+                        ) : pageHero ? (
+                          <DashboardPageHero
+                            config={pageHero}
+                            pathname={normalizedPath}
+                          />
+                        ) : null}
+                      </div>
+                      {children}
+                    </div>
+                  )}
+                </main>
+              </div>
+              {normalizedPath !== "/dashboard" &&
+              normalizedPath !== "/dashboard/contacts" &&
+              normalizedPath !== "/dashboard/tasks" &&
+              normalizedPath !== "/dashboard/assistant" &&
+              ![
+                "/dashboard/settings",
                 "/dashboard/activity",
                 "/dashboard/voice-scripts",
-                "/dashboard/settings",
-                "/dashboard/assistant",
-                "/dashboard/concierge",
-                "/dashboard/admin/concierge",
-              ].includes(normalizedPath) ? (
-                <div className={DASHBOARD_MAIN_COLUMN}>{children}</div>
-              ) : (
-                <div className={DASHBOARD_MAIN_COLUMN}>
-                  <div
-                    id="dashboard-hero-mount"
-                    className={DASHBOARD_HERO_SLOT}
-                  >
-                    {normalizedPath ===
-                    "/dashboard/contacts" ? null : normalizedPath ===
-                      "/dashboard" ? (
-                      <DashboardLuxuryHero />
-                    ) : isCalendarRoute ? (
-                      <CalendarPageHero />
-                    ) : pageHero ? (
-                      <DashboardPageHero
-                        config={pageHero}
-                        pathname={normalizedPath}
-                      />
-                    ) : null}
-                  </div>
-                  {children}
-                </div>
-              )}
-            </main>
-          </div>
-          {normalizedPath !== "/dashboard" &&
-          normalizedPath !== "/dashboard/contacts" &&
-          normalizedPath !== "/dashboard/tasks" &&
-          normalizedPath !== "/dashboard/assistant" &&
-          ![
-            "/dashboard/settings",
-            "/dashboard/activity",
-            "/dashboard/voice-scripts",
-          ].includes(normalizedPath) &&
-          !isPropertyFinderRoute &&
-          !isCampaignLibraryRoute ? (
-            <AiFloatingButton />
-          ) : null}
-          <AiAssistantSidebar />
-        </DashboardHeaderProvider>
-      </AiAssistantProvider>
-    </UpgradePlanProvider>
+              ].includes(normalizedPath) &&
+              !isPropertyFinderRoute &&
+              !isCampaignLibraryRoute ? (
+                <AiFloatingButton />
+              ) : null}
+              <AiAssistantSidebar />
+            </DashboardHeaderProvider>
+          </GrowthAccessProvider>
+        </AiAssistantProvider>
+      </UpgradePlanProvider>
+    </WorkspaceBrandProvider>
   );
 }

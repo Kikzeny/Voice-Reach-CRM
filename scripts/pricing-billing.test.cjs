@@ -98,8 +98,6 @@ function setup() {
       }
       if (resolved?.endsWith("/stripe/config"))
         return { getStripe: () => stripe, isStripeConfigured: () => true };
-      if (resolved?.endsWith("/marketing/trial-tracking"))
-        return { handleTrialClaimSuccess: () => {} };
       if (resolved?.endsWith("/verification"))
         return { subscriptionStatus: (s) => s };
       if (resolved) return load(resolved + ".ts");
@@ -148,18 +146,15 @@ function setup() {
       prices.checkoutLineItems(p.id)[0].price_data.recurring.interval,
       "month",
     );
-    assert.ok(
-      guidance
-        .pricingHighlights(p.id)
-        .every((feature) => p.features.includes(feature)),
-    );
+    assert.equal(guidance.pricingHighlights(p.id).length, 4);
   }
   for (const [c, u, s, id] of [
     [1000, 1, 0, "starter"],
     [1001, 1, 0, "growth"],
     [1000, 1, 750, "growth"],
     [5000, 1, 751, "pro"],
-    [15000, 3, 2000, "pro"],
+    [15000, 1, 2000, "pro"],
+    [15000, 3, 2000, "team"],
     [15001, 1, 0, "team"],
     [100, 4, 0, "team"],
     [10, 1, 2001, "team"],
@@ -167,6 +162,9 @@ function setup() {
     assert.equal(guidance.recommendPlan(c, u, s).plan.id, id);
   assert.equal(guidance.recommendPlan(NaN, 1, 0), null);
   assert.equal(guidance.recommendPlan(1, 0, 0), null);
+  assert.match(guidance.recommendPlan(100, 2, 0).explanation, /Shared workspace access is in development/);
+  assert.ok(guidance.pricingHighlights("pro").includes("Single-user access today"));
+  assert.ok(guidance.pricingHighlights("growth").includes("Multi-step sequences with provider setup"));
   const trial = f.load("lib/billing/start-trial-subscription.ts");
   let result = await trial.startTrialSubscriptionForOwner({
     ownerId: "owner_demo",
@@ -244,6 +242,7 @@ function setup() {
       removeItem: (k) => storage.delete(k),
     },
   };
+  global.window.location = { pathname: "/sign-up" };
   const pending = f.load("lib/billing/pending-plan.ts");
   pending.rememberPendingPlan("pro", "yearly");
   assert.equal(pending.readPendingPlan(), "pro");
@@ -254,6 +253,56 @@ function setup() {
   const activate=f.load('lib/billing/activate-trial-client.ts');
   assert.equal(await activate.activatePendingTrialIfNeeded(),true);
   assert.equal(requestBody.billingPeriod,'yearly');assert.equal(requestBody.planId,'pro');
+  const successFetch = global.fetch;
+  for (const [plan, period] of [["growth", "yearly"], ["pro", "monthly"]]) {
+    pending.rememberPendingPlan("pro", "yearly");
+    let finish;
+    global.fetch = () => new Promise(resolve => { finish = resolve; });
+    const earlier = activate.activatePendingTrialIfNeeded();
+    pending.rememberPendingPlan(plan, period);
+    finish(Response.json({ planId: "pro", trialing: true }));
+    assert.equal(await earlier, true);
+    assert.equal(pending.readPendingPlan(), plan);
+    assert.equal(pending.readPendingBillingPeriod(), period);
+  }
+  for (const fail of [
+    async () => { throw new Error("Offline"); },
+    async () => new Response("invalid JSON"),
+    async () => Response.json({}),
+    async () => new Response(null, { status: 503 }),
+  ]) {
+    pending.rememberPendingPlan("growth", "yearly");
+    let attempts = 0;
+    global.fetch = () => { attempts++; return fail(); };
+    assert.equal(await activate.activatePendingTrialIfNeeded(), false);
+    assert.equal(attempts, 1);
+    assert.equal(pending.readPendingPlan(), "growth");
+    assert.equal(pending.readPendingBillingPeriod(), "yearly");
+  }
+  global.fetch = successFetch;
+  const normal = global.window.localStorage;
+  for (const mode of ["quota", "blocked", "session-only"]) {
+    const tab = new Map();
+    global.window.sessionStorage = {
+      getItem: k => tab.get(k) ?? null,
+      setItem: (k, v) => tab.set(k, v),
+      removeItem: k => tab.delete(k),
+    };
+    if (mode === "blocked") delete global.window.sessionStorage;
+    global.window.localStorage = mode === "quota" ? {
+      ...normal,
+      setItem(k, v) {
+        if (k === "ari_pending_billing_period") throw new Error("Quota exceeded");
+        normal.setItem(k, v);
+      },
+    } : undefined;
+    requestBody = null;
+    activate.stashPlanFromQuery("pro", "yearly");
+    assert.equal(await activate.activatePendingTrialIfNeeded(), true, mode);
+    assert.deepEqual(requestBody, { planId: "pro", billingPeriod: "yearly" });
+    assert.equal(await activate.activatePendingTrialIfNeeded(), false);
+    assert.equal(pending.readPendingPlan(), null);
+  }
   global.fetch=savedFetch;
   pending.clearPendingPlan();
   assert.equal(pending.readPendingBillingPeriod(), "monthly");

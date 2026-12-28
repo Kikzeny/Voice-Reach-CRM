@@ -16,7 +16,7 @@ import { SITE_OFFER, trialCtaLabel, trialSupportLine } from "@/lib/marketing/sit
 
 import type { SeoLandingPageConfig } from "@/lib/seo/landing-pages";
 
-import { breadcrumbSchema, faqPageSchema, softwareApplicationSchema } from "@/lib/seo/schema";
+import { breadcrumbSchema, faqPageSchema, productPageSchema } from "@/lib/seo/schema";
 
 
 
@@ -32,7 +32,7 @@ export function SeoLandingPage({ page }: SeoLandingPageProps) {
 
   const schema = [
 
-    softwareApplicationSchema({
+    productPageSchema({
 
       name: page.title,
 

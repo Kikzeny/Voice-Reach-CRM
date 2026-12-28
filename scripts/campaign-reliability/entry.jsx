@@ -2,9 +2,10 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { CampaignBuilderPage } from "../../components/pages/stitch/CampaignBuilderPage";
+import { NewsletterWorkspace } from "../../components/newsletters/newsletter-workspace";
 const w = window;
 w.__owner = "synthetic-A";
-w.__mode = "ok";
+w.__mode = sessionStorage.getItem("qa-missing-draft-storage") === "1" ? "missingStorage" : "ok";
 w.__requests = [];
 w.__delay = 0;
 const id = "00000000-0000-4000-8000-000000000101";
@@ -22,6 +23,11 @@ const failure = (error, code = "test_failure", status = 503) =>
 w.fetch = async (input, options = {}) => {
   const url = new URL(String(input), location.origin),
     method = options.method || "GET";
+  if (url.pathname === "/api/campaigns/library" && location.search === "?library") {
+    return reply({ campaigns: ["Buyer brief", "Seller brief"].map((name, i) => ({
+      id: String(i), name, status: "draft", editorKind: "newsletter",
+    })) });
+  }
   w.__requests.push({
     path: url.pathname,
     method,
@@ -60,6 +66,8 @@ w.fetch = async (input, options = {}) => {
   const db = store(),
     key = w.__owner + ":" + (url.searchParams.get("id") || id);
   if (url.pathname === "/api/campaigns/drafts" && method === "GET") {
+    if (w.__mode === "missingStorage")
+      return failure("Draft storage unavailable. Your local changes have not been saved to the server.", "draft_storage_unavailable");
     const item = db[key];
     return success({
       draft: item
@@ -153,6 +161,6 @@ w.fetch = async (input, options = {}) => {
 };
 createRoot(document.getElementById("root")).render(
   <main className="p-6">
-    <CampaignBuilderPage />
+    {location.search === "?library" ? <NewsletterWorkspace /> : <CampaignBuilderPage newsletterMode={location.pathname.includes("newsletters")} />}
   </main>,
 );

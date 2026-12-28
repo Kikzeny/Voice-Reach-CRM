@@ -56,6 +56,7 @@ export const POST = withApiHandler(async (request) => {
   let cloned: { voiceId: string };
   try {
     cloned = await cloneVoiceFromSample({
+      ownerId,
       name: body.label,
       sampleBuffer,
       sampleFileName: `${body.label.replace(/\s+/g, "-")}.mp3`,

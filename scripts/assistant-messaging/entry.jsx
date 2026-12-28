@@ -18,6 +18,7 @@ function App() {
           onClick={() =>
             openAssistant({
               open: true,
+              mode: "overlay",
               context: {
                 contactId: "00000000-0000-4000-8000-000000000002",
                 tone: "luxury",

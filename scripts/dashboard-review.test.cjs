@@ -41,6 +41,7 @@ const { chromium } = require("playwright"),
   const css =
     extra +
     compiled.css +
+    fs.readFileSync(path.join(root, "components/crm/dashboard-business-studio.css"), "utf8") +
     ':root{--font-serif:"Cormorant Garamond",Georgia,serif;--font-inter:Inter,Arial,sans-serif}';
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -408,7 +409,24 @@ const { chromium } = require("playwright"),
         .filter({ hasText: "Client relationship check-in" })
         .first()
         .waitFor();
+      await page.getByRole("heading", { name: "The Business Studio", exact: true }).waitFor();
+      assert.equal(await page.locator(".studio-tool").count(), 4);
+      assert.equal(await page.locator(".studio-tool").filter({ hasText: "Create a Newsletter" }).getAttribute("href"), "/dashboard/campaigns?new=1#campaign-builder");
+      assert.equal(await page.locator(".studio-tool").filter({ hasText: "Design a Flyer" }).getAttribute("href"), "/dashboard/assistant");
+      assert.equal(await page.locator(".studio-tool").filter({ hasText: "Create a Voice Script" }).getAttribute("href"), "/dashboard/voice-scripts");
+      assert.equal(await page.locator(".studio-tool").filter({ hasText: "Build a Campaign" }).getAttribute("href"), "/dashboard/campaigns?new=1#campaign-builder");
+      assert.equal(await page.locator(".dashboard-work-column > .business-studio").count(), 1);
+      assert.equal(await page.locator(".dashboard-home-content > .dashboard-closing-signature").count(), 1);
+      assert.match(await page.locator(".signature-copy").innerText(), /THE MYARI PHILOSOPHY/);
+      assert.equal(await page.locator(".signature-copy em").innerText(), "Reclaim your time.");
       await page.evaluate(() => document.fonts.ready);
+      await page.addScriptTag({ path: require.resolve("axe-core") });
+      const finishingViolations = await page.evaluate(async () => {
+        const results = await window.axe.run({ include: [".business-studio", ".dashboard-closing-signature"] }, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } });
+        return results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }));
+      });
+      assert.deepEqual(finishingViolations, [], "Dashboard additions must pass scoped WCAG checks");
+
       await page.screenshot({
         path: path.join(output, `dashboard-${width}.png`),
         fullPage: true,
@@ -503,7 +521,7 @@ const { chromium } = require("playwright"),
         await page
           .getByRole("link", { name: /Opportunities/ })
           .getAttribute("href"),
-        "/dashboard/contacts?segment=active-lead",
+        "/dashboard/contacts?view=pipeline&segment=active-lead",
       );
       assert.ok(
         await page.locator('a[href="/dashboard/analytics?range=30d"]').count(),

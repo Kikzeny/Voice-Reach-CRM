@@ -32,6 +32,7 @@ export type FeaturePageConfig = {
   h1: string;
   eyebrow: string;
   intro: string;
+  availability?: string;
   sections: Array<{
     h2: string;
     paragraphs: string[];
@@ -50,11 +51,13 @@ const CORE_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automated Follow-Up for Real Estate Agents",
     description:
-      "MyARI automated follow-up runs SMS, email, and ringless voicemail sequences so every real estate lead gets a timely response - even when you're in showings.",
+      "Plan follow-up steps in MyARI Campaign Studio. Save a draft, check the audience and review channel availability before scheduling outreach.",
     h1: "Stay Connected, Effortlessly",
     eyebrow: "Automated follow-up",
     intro:
       "Build automated follow-up sequences across SMS, email, and ringless voicemail - all inside MyARI.",
+    availability:
+      "MyARI lets you draft a sequence of follow-up steps. Delivery depends on your plan, channel setup and recipient permissions.",
     sections: [
       {
         h2: "Why automation beats manual follow-up",
@@ -82,7 +85,7 @@ const CORE_FEATURE_PAGES = {
       },
     ],
     highlights: [
-      { title: "Visual sequence builder", body: "Drag-and-drop steps for SMS, email, and RVM." },
+      { title: "Visual sequence builder", body: "Review the order and timing of your steps." },
       { title: "Smart timing", body: "Quiet hours and consent gates built in." },
       { title: "Reply detection", body: "Responders automatically flagged for personal follow-up." },
       { title: "Editable scripts", body: "Update copy without rebuilding campaigns." },
@@ -143,21 +146,23 @@ const CORE_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automated Text Follow-Up for Realtors",
     description:
-      "Send automated SMS follow-up to real estate leads with MyARI - timely responses, drip sequences, and compliance-aware tools for TCPA-aware texting.",
+      "Learn how MyARI handles SMS eligibility and opt-outs. Live texting requires an approved sender, workspace activation and recipient consent.",
     h1: "Conversations That Start Faster",
     eyebrow: "SMS automation",
     intro:
       "Text is the fastest way to reach modern buyers and sellers. MyARI automates SMS follow-up so you respond in minutes - not hours - with compliance-aware controls for responsible outreach.",
+    availability:
+      "Self-service subscriber sender setup is in testing. Live texting requires a separately approved sender, an enabled workspace and valid consent for the intended purpose.",
     sections: [
       {
         h2: "Speed-to-lead by text",
         paragraphs: [
-          "Studies consistently show timely response improves connection rates. Automated text follow-up sends after a contact is enrolled in your campaign - even while you're in appointments.",
+          "Record what the person requested and when they expect an answer. Enrollment alone does not establish permission to text.",
         ],
       },
       {
         h2: "SMS sequences that nurture",
-        paragraphs: ["Beyond the first text, MyARI runs drip sequences that check in, share value, and re-engage quiet leads."],
+        paragraphs: ["Use draft steps to plan a check-in. Verify the sender’s approved purpose before considering any live delivery."],
         bullets: [
           "Twilio-powered business SMS line",
           "Merge fields for personalization",
@@ -173,7 +178,7 @@ const CORE_FEATURE_PAGES = {
       },
     ],
     highlights: [
-      { title: "Timely SMS", body: "First text within minutes after a lead enters your campaign." },
+      { title: "Timely SMS", body: "Check timing and eligibility before any send." },
       { title: "Drip sequences", body: "Multi-message nurture over days or weeks." },
       { title: "Two-way texting", body: "Replies logged on the contact record." },
       { title: "Usage controls", body: "Trial caps and plan allotments for safe testing." },

@@ -1,4 +1,9 @@
 import sharp from "sharp";
+import {
+  materialTheme,
+  MYARI_COLORS,
+  HexColor,
+} from "@/lib/branding/workspace-theme";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownedBrandPath, imageFileValid } from "@/lib/settings/brand-kit";
 import type { Proposal } from "./schema";
@@ -69,6 +74,14 @@ export async function flyerSvg(owner: string, proposal: Proposal) {
   const color = /^#[a-f\d]{6}$/i.test(String(selectedColor))
     ? String(selectedColor)
     : "#A77B58";
+  const palette = materialTheme({
+    ...MYARI_COLORS,
+    ...Object.fromEntries(
+      Object.keys(MYARI_COLORS)
+        .filter((key) => HexColor.safeParse(b[key]).success)
+        .map((key) => [key, b[key]]),
+    ),
+  });
   const text = (
     value: unknown,
     x: number,
@@ -99,7 +112,7 @@ export async function flyerSvg(owner: string, proposal: Proposal) {
   )
     .map((x) => [x.name, x.phone, x.email].filter(Boolean).join(" · "))
     .join(" | ");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600"><rect width="1200" height="1600" fill="#F8F5EF"/><rect x="40" y="40" width="1120" height="1520" rx="28" fill="#fffdf9" stroke="#dfd1c1"/><rect x="80" y="90" width="1040" height="8" fill="${color}"/>${logo ? `<image href="${logo}" x="80" y="130" width="280" height="160" preserveAspectRatio="xMinYMid meet"/>` : text(b.businessName, 80, 190, 35, 45)}<text x="80" y="350" font-family="Arial,sans-serif" font-size="20" letter-spacing="4" fill="${color}">${proposal.action.layout === "minimal" ? "PROPERTY DETAILS · DRAFT" : "PROPERTY PRESENTATION · DRAFT"}</text>${text(p.headline, 80, 425, 48, 35)}${text(p.address, 80, 575, 32, 53)}${p.price ? text(new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(p.price)), 80, 710, 52) : text("Price not supplied", 80, 710, 26)}${text(p.description, 80, 820, 26, 68)}<line x1="80" y1="1190" x2="1120" y2="1190" stroke="#dfd1c1"/>${headshot ? `<image href="${headshot}" x="80" y="1230" width="150" height="150" preserveAspectRatio="xMidYMid meet"/>` : ""}${text(contacts, headshot ? 260 : 80, 1245, 21, headshot ? 69 : 86)}${text(partners, 80, 1425, 16, 105)}${text(b.disclosures, 80, 1480, 14, 125)}<text x="80" y="1540" font-family="Arial,sans-serif" font-size="13" fill="#76695d">Subscriber-maintained property facts. Review listing rights, price and disclosures before sharing.</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600"><rect width="1200" height="1600" fill="${palette.secondary}"/><rect x="40" y="40" width="1120" height="1520" rx="28" fill="#fffdf9" stroke="#dfd1c1"/><rect x="80" y="90" width="1040" height="8" fill="${color}"/>${logo ? `<image href="${logo}" x="80" y="130" width="280" height="160" preserveAspectRatio="xMinYMid meet"/>` : text(b.businessName, 80, 190, 35, 45)}<text x="80" y="350" font-family="Arial,sans-serif" font-size="20" letter-spacing="4" fill="${palette.accentInk}">${proposal.action.layout === "minimal" ? "PROPERTY DETAILS · DRAFT" : "PROPERTY PRESENTATION · DRAFT"}</text>${text(p.headline, 80, 425, 48, 35)}${text(p.address, 80, 575, 32, 53)}${p.price ? text(new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(p.price)), 80, 710, 52) : text("Price not supplied", 80, 710, 26)}${text(p.description, 80, 820, 26, 68)}<line x1="80" y1="1190" x2="1120" y2="1190" stroke="#dfd1c1"/>${headshot ? `<image href="${headshot}" x="80" y="1230" width="150" height="150" preserveAspectRatio="xMidYMid meet"/>` : ""}${text(contacts, headshot ? 260 : 80, 1245, 21, headshot ? 69 : 86)}${text(partners, 80, 1425, 16, 105)}${text(b.disclosures, 80, 1480, 14, 125)}<text x="80" y="1540" font-family="Arial,sans-serif" font-size="13" fill="#76695d">Subscriber-maintained property facts. Review listing rights, price and disclosures before sharing.</text></svg>`;
 }
 /** Binary-safe single-page PDF with a deterministic rendered image. No generated pricing/text layer. */
 export function imagePdf(jpeg: Buffer) {

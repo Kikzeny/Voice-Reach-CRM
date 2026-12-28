@@ -1,0 +1,158 @@
+[
+  {
+    "palette": "myari",
+    "width": 1440,
+    "height": 900,
+    "boardTop": 388,
+    "boardRatio": 0.43104166666666666,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 893.4375,
+    "fullyVisibleCompactCards": 2,
+    "heroHeight": 114
+  },
+  {
+    "palette": "myari",
+    "width": 1536,
+    "height": 864,
+    "boardTop": 388,
+    "boardRatio": 0.4490017361111111,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 857.4375,
+    "fullyVisibleCompactCards": 2,
+    "heroHeight": 114
+  },
+  {
+    "palette": "myari",
+    "width": 1920,
+    "height": 1080,
+    "boardTop": 388,
+    "boardRatio": 0.35920138888888886,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 1073.4375,
+    "fullyVisibleCompactCards": 3,
+    "heroHeight": 114
+  },
+  {
+    "palette": "parisian",
+    "width": 1440,
+    "height": 900,
+    "boardTop": 388,
+    "boardRatio": 0.43104166666666666,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 893.4375,
+    "fullyVisibleCompactCards": 2,
+    "heroHeight": 114
+  },
+  {
+    "palette": "parisian",
+    "width": 1536,
+    "height": 864,
+    "boardTop": 388,
+    "boardRatio": 0.4490017361111111,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 857.4375,
+    "fullyVisibleCompactCards": 2,
+    "heroHeight": 114
+  },
+  {
+    "palette": "parisian",
+    "width": 1920,
+    "height": 1080,
+    "boardTop": 388,
+    "boardRatio": 0.35920138888888886,
+    "cardBounds": [
+      {
+        "top": 536.203125,
+        "bottom": 674.75,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "AS\nAvery Sample\nBuyer\n\n100 Example Coast Lane\n\nInitial consultation\nDec 9, 3:31 AM\n\nCold leads"
+      },
+      {
+        "top": 683.75,
+        "bottom": 822.296875,
+        "height": 138.546875,
+        "layout": "pipeline-card pipeline-card--compact",
+        "text": "ME\nMorgan Example\nBuyer\n\n103 Example Coast Lane\n\nInitial consultation\nDec 12, 3:31 AM\n\nCold leads"
+      }
+    ],
+    "scrollBottom": 1073.4375,
+    "fullyVisibleCompactCards": 3,
+    "heroHeight": 114
+  }
+]

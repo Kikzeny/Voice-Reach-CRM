@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import {
   aiEntitlement,
   aiMeteringEnabled,
@@ -26,7 +28,7 @@ const BodySchema = z.object({
 
 export const POST = withApiHandler(async (request) => {
   const ownerId = await requireUserId();
-  if (aiMeteringEnabled()) {
+  if (aiMeteringEnabled()&&!await hasInternalAccess(ownerId)) {
     const e = await aiEntitlement(ownerId);
     if (e.tier)
       return apiError(
@@ -66,7 +68,7 @@ export const POST = withApiHandler(async (request) => {
         "Sapphire is not available or could not be verified for the selected authorized voice. No substitute was generated.",
         { status: 503, code: "preferred_voice_unavailable" },
       );
-    audioBuffer = await synthesizeSpeech({ text: body.script, voiceId });
+    audioBuffer = await synthesizeSpeech({ text: body.script, voiceId,ownerId,operationKey:request.headers.get("Idempotency-Key")||createHash("sha256").update(JSON.stringify([body.script,voiceId])).digest("hex") });
   } catch {
     return apiError(
       "Audio could not be generated with the selected voice. Check the voice selection or try again later.",

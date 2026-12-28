@@ -2,6 +2,7 @@ import { ZillowReviewUrlSchema } from "@/lib/reviews/model";
 import { AssistantPreferencesSchema } from "@/lib/assistant/preferences";
 import { z } from "zod";
 import { MortgagePdfPreferencesSchema } from "@/lib/financing/pdf-preferences";
+import { HexColor } from "@/lib/branding/workspace-theme";
 const text = z.string().trim().max(300).default("");
 const https = z
   .union([
@@ -40,6 +41,8 @@ export const BrandKitSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default("#F8F5EF"),
+  accentColor: HexColor.default("#9A7B4F"),
+  workspaceBrandingEnabled: z.boolean().default(false),
   font: z
     .enum(["Georgia", "Arial", "Inter", "Cormorant Garamond"])
     .default("Georgia"),

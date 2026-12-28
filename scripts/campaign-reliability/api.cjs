@@ -15,7 +15,7 @@ const esbuild = require("esbuild"),
     alias: { "@/lib/auth": fixture, "@/lib/supabaseAdmin": fixture },
     tsconfig: "tsconfig.json",
   });
-  const { GET, POST } = require(output);
+  const { DELETE, GET, POST } = require(output);
   let checks = 0;
   global.__draftTestQueries = [];
   const request = (body) =>
@@ -95,9 +95,39 @@ const esbuild = require("esbuild"),
     413,
   );
   checks++;
+  const removeDraft = (query) =>
+    DELETE(new Request(`http://localhost/api/campaigns/drafts?${query}`, {
+      method: "DELETE",
+    }));
+  const removalQuery = `campaignId=${b.campaignId}`;
+  global.__draftTestOwner = undefined;
+  assert.equal((await removeDraft(`${removalQuery}&revision=2`)).status, 401);
+  global.__draftTestOwner = "B";
+  assert.equal(
+    (await removeDraft(`${removalQuery}&revision=2&ownerId=A`)).status,
+    200,
+  );
+  assert.deepEqual(global.__draftTestRPC.args, {
+    p_owner: "B",
+    p_id: b.campaignId,
+    p_revision: 2,
+  });
+  const validRemoval = global.__draftTestRPC;
+  for (const query of [
+    removalQuery,
+    `${removalQuery}&revision=0`,
+    `${removalQuery}&revision=1.5`,
+    `${removalQuery}&revision=1e2`,
+    `${removalQuery}&revision=2147483648`,
+  ]) {
+    assert.equal((await removeDraft(query)).status, 400);
+    assert.equal(global.__draftTestRPC, validRemoval);
+    checks += 2;
+  }
+  checks += 3;
   fs.unlinkSync(output);
   console.log(
-    `PASS ${checks} actual route checks with synthetic auth/database: signed-out denial, session-derived owner, empty/incomplete draft saves, conflicts, safe errors and scoped reads.`,
+    `PASS ${checks} actual route checks with synthetic auth/database: signed-out denial, session-derived owner, empty/incomplete draft saves, conflicts, safe errors, scoped reads and newsletter removal.`,
   );
 })().catch((e) => {
   console.error(e);

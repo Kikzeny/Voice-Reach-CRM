@@ -38,7 +38,7 @@ export function ChannelBreakdown({ channels }: ChannelBreakdownProps) {
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-champagne">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-rose-gold to-sage"
+              className="workspace-brand-progress h-full rounded-full bg-gradient-to-r from-rose-gold to-sage"
               style={{ width: `${ch.rate ?? 0}%` }}
             />
           </div>

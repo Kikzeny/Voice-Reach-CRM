@@ -14,6 +14,15 @@ import { SITE_OFFER, primaryTrialCta } from "../lib/marketing/site-offer";
 import { RESOURCE_ARTICLES } from "../lib/seo/resource-articles";
 import { SEO_LANDING_PAGES } from "../lib/seo/landing-pages";
 import { HERO_IMAGES } from "../lib/marketing/hero-images";
+import { guideSearchTerms, matchesGuide } from "../lib/seo/resource-search";
+
+const spanish = RESOURCE_ARTICLES["seguimiento-inmobiliario-bilingue"];
+assert(matchesGuide(guideSearchTerms("¿Como organizar el seguimiento inmobiliario en un CRM?"), spanish.title, ""));
+assert(matchesGuide(guideSearchTerms("buyer follow-up"), "CRM demo", "buyer follow up"));
+assert(matchesGuide(guideSearchTerms("espanol"), "Español", ""));
+assert(!matchesGuide(guideSearchTerms("???"), spanish.title, ""));
+assert(!matchesGuide(guideSearchTerms("buyer unrelated"), "Buyer", ""));
+
 const known = new Set<string>([...INDEXABLE_PATHS, "/sign-in", "/sign-up"]);
 const links: { href: string; label: string }[] = [
   ...PUBLIC_NAV_GROUPS.flatMap<{ href: string; label: string }>((g) => g.links),
@@ -100,3 +109,39 @@ assert.equal(
   "/features/campaign-builder",
 );
 assert.ok(existsSync("public/brand/product-captures/builder.webp"));
+
+import { referralProvider } from "../lib/marketing/referral";
+import { articleSchema, productPageSchema, softwareApplicationSchema } from "../lib/seo/schema";
+import { planById } from "../lib/billing/plans";
+import sitemap from "../app/sitemap";
+const urls = sitemap();
+assert.equal(new Set(urls.map(item => item.url)).size, urls.length);
+for (const article of Object.values(RESOURCE_ARTICLES)) {
+  assert.ok(urls.some(item => item.url === "https://www.myari.io" + article.path && item.lastModified === (article.updatedAt ?? article.publishedAt)));
+  for (const {href} of article.productLinks) assert.ok(known.has(href), href);
+  assert.equal(articleSchema(article).author["@type"], "Organization");
+}
+assert.equal(softwareApplicationSchema().offers.price, planById("starter")?.price);
+assert.equal(referralProvider("https://www.google.com/search?q=private"), "google.com");
+assert.equal(referralProvider("https://chatgpt.com/c/example"), "chatgpt.com");
+assert.equal(referralProvider("https://google.com.example.com"), undefined);
+assert.equal(referralProvider("https://www.myari.io/"), undefined);
+for (const page of Object.values(FEATURE_PAGES)) {
+  const schema = productPageSchema({ name: page.title, description: page.description, url: page.path });
+  assert.equal(schema.url, "https://www.myari.io" + page.path);
+  assert.equal(schema.about["@id"], softwareApplicationSchema()["@id"]);
+}
+
+import { leadsRequired, scheduleDate, offers } from "../lib/seo/agent-tools";
+import { closingsRequired } from "../lib/growth/model";
+assert.equal(leadsRequired(10, 200), 500);
+assert.equal(leadsRequired(1, 300), 34);
+assert.equal(leadsRequired(10, 0), null);
+assert.equal(leadsRequired(1, 10001), null);
+assert.equal(scheduleDate("2028-02-28", 1), "Feb 29, 2028");
+assert.equal(scheduleDate("2027-02-29", 1), "");
+assert.equal(scheduleDate("2026-12-31", 1), "Jan 1, 2027");
+assert.equal(offers[0].monthly, planById("starter")?.price);
+assert.equal(closingsRequired(10000000, 0, {
+  salePriceCents: 35000000, rateBps: 275, brokerageShareBps: 2500, feesCents: 80000
+}).closings, 16);

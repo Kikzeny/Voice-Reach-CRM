@@ -1,3 +1,5 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
+import { internalPaidActivityIssue } from "@/lib/billing/internal/service";
 import { approvedTransportIssues } from "./assistant-message";
 import { configuredEmailFrom } from "./assistant-message";
 import type {
@@ -17,6 +19,7 @@ export const resendProvider: ProviderAdapter = {
   channels: ["email"],
 
   async send(request: SendRequest): Promise<SendResult> {
+    if(request.ownerId&&process.env.INTERNAL_ACCOUNT_PAID_EXECUTION_ENABLED!=="true"){const issue=await internalPaidActivityIssue(request.ownerId);if(issue)return {ok:false,status:"blocked",error:issue};}
     const approvalIssues = approvedTransportIssues(request, "resend");
     if (approvalIssues.length)
       return { ok: false, status: "blocked", error: approvalIssues.join(" ") };
@@ -68,7 +71,7 @@ export const resendProvider: ProviderAdapter = {
       .join("");
 
     try {
-      const res = await fetch("https://api.resend.com/emails", {
+      const res = await internalProviderFetch("https://api.resend.com/emails", {
         method: "POST",
         signal: AbortSignal.timeout(15000),
         headers: {
@@ -93,7 +96,7 @@ export const resendProvider: ProviderAdapter = {
             { name: "recipient_id", value: request.recipientId.slice(0, 40) },
           ],
         }),
-      });
+      }, {ownerId:request.ownerId,operationKey:request.idempotencyKey,kind:"email",units:1,contract:"resend:email-single-recipient-v1"});
 
       const raw = (await res.json().catch(() => ({}))) as {
         id?: string;

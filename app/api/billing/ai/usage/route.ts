@@ -1,3 +1,4 @@
+import { internalStatus } from "@/lib/billing/internal/service";
 import { apiOk } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { withApiHandler } from "@/lib/api-response";
@@ -9,8 +10,10 @@ import {
 } from "@/lib/billing/ai/catalog";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 export const GET = withApiHandler(async () => {
-  const owner = await requireUserId(),
-    entitlement = await aiEntitlement(owner);
+  const owner = await requireUserId();
+  const internal=await internalStatus(owner);
+  if(internal?.enabled)return apiOk({entitlement:{verified:true,tier:"pro",status:"internal_complimentary",subscriptionId:null},usage:null,internalUsage:internal,internalUsageUrl:"/dashboard/settings/internal-access",notice:"Permanent internal access. Daily AI interaction allowance and verified spending cap replace monthly numerical quotas; provider activation remains disabled."});
+  const entitlement = await aiEntitlement(owner);
   if (!entitlement.tier || !entitlement.periodStart)
     return apiOk({
       entitlement,

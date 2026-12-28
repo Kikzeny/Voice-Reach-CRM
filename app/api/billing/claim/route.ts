@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { checkoutIsEligible } from "@/lib/billing/verification";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
@@ -18,6 +19,7 @@ export const POST = withApiHandler(async (request) => {
   }
 
   const ownerId = await requireUserId();
+  if(await hasInternalAccess(ownerId))return apiError("Permanent internal access requires no subscription. No billing change was made.",{status:409});
   const { sessionId } = BodySchema.parse(await request.json());
 
   let clerkEmail: string | null = null;

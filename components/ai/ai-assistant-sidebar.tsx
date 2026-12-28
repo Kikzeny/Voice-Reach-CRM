@@ -335,7 +335,7 @@ function AssistantVersion({
   owner?: string;
   firstName?: string;
 }) {
-  const { openAssistant } = useAiAssistant(),
+  const { openAssistant, state } = useAiAssistant(),
     [enabled, setEnabled] = useState(false),
     [legacy, setLegacy] = useState(false);
   useEffect(() => {
@@ -357,6 +357,7 @@ function AssistantVersion({
     window.addEventListener("myari-assistant-open", open);
     return () => window.removeEventListener("myari-assistant-open", open);
   }, [openAssistant]);
+  const recordKey = JSON.stringify([state.context.contactId, state.context.campaignName]);
   return enabled && owner ? (
     <OperatingAssistant
       owner={owner}
@@ -365,10 +366,10 @@ function AssistantVersion({
       legacyOpen={legacy}
       onReturn={() => setLegacy(false)}
       legacyContent={
-        <LegacyAiAssistantSidebar embedded onReturn={() => setLegacy(false)} />
+        <LegacyAiAssistantSidebar key={recordKey} embedded onReturn={() => setLegacy(false)} />
       }
     />
   ) : (
-    <LegacyAiAssistantSidebar />
+    <LegacyAiAssistantSidebar key={recordKey} />
   );
 }

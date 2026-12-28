@@ -1,3 +1,4 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
 import { meterExisting } from "@/lib/billing/ai/endpoint";
 import { z } from "zod";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
@@ -18,7 +19,7 @@ const originalPOST = withApiHandler(async (request) => {
       { status: 503 },
     );
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
+    const r = await internalProviderFetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       signal: AbortSignal.timeout(30000),
       headers: {

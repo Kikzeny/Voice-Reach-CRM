@@ -26,9 +26,11 @@ import type {
   CampaignStepType,
 } from "@/lib/crm/types";
 import { useEffect, useRef, useState } from "react";
+import { splitEmailSubjectBody } from "@/lib/campaigns/merge-fields";
 
 type EditCampaignStepModalProps = {
   open: boolean;
+  inline?: boolean;
   step: CampaignStep | null;
   onClose: () => void;
   onDraftChange?: (step: CampaignStep) => void;
@@ -45,6 +47,7 @@ function formatFileSize(bytes?: number) {
 
 export function EditCampaignStepModal({
   open,
+  inline = false,
   step,
   onClose,
   onSave,
@@ -52,12 +55,19 @@ export function EditCampaignStepModal({
   draftStatus,
   draftError,
 }: EditCampaignStepModalProps) {
-  const [type, setType] = useState<CampaignStepType>("email");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [day, setDay] = useState(1);
-  const [timeLabel, setTimeLabel] = useState("9:00 AM");
-  const [attachments, setAttachments] = useState<CampaignStepAttachment[]>([]);
+  const [type, setType] = useState<CampaignStepType>(step?.type ?? "email");
+  const [title, setTitle] = useState(step?.title ?? "");
+  const [description, setDescription] = useState(() => {
+    const copy = step?.description ?? "";
+    const split = inline && step?.type === "email" ? splitEmailSubjectBody(copy) : null;
+    return split?.subject != null ? split.body : copy;
+  });
+  const [subject, setSubject] = useState(() =>
+    inline && step?.type === "email" ? splitEmailSubjectBody(step.description).subject ?? "" : "",
+  );
+  const [day, setDay] = useState(() => parseDayNumber(step?.dayLabel ?? "Day 1"));
+  const [timeLabel, setTimeLabel] = useState(step?.timeLabel || "9:00 AM");
+  const [attachments, setAttachments] = useState<CampaignStepAttachment[]>(step?.attachments ?? []);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,12 +77,14 @@ export function EditCampaignStepModal({
     if (!open || !step) return;
     setType(step.type);
     setTitle(step.title);
-    setDescription(step.description);
+    const email = inline && step.type === "email" ? splitEmailSubjectBody(step.description) : null;
+    setSubject(email?.subject ?? "");
+    setDescription(email?.subject != null ? email.body : step.description);
     setDay(parseDayNumber(step.dayLabel));
     setTimeLabel(step.timeLabel || "9:00 AM");
     setAttachments(step.attachments ?? []);
     setUploadError(null);
-  }, [open, step]);
+  }, [inline, open, step]);
 
   if (!step) return null;
 
@@ -104,6 +116,7 @@ export function EditCampaignStepModal({
   };
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (inline && uploading) return;
     if (onDraftChange) {
       emitDraft({});
       onClose();
@@ -115,7 +128,9 @@ export function EditCampaignStepModal({
       type,
       title: title.trim(),
       description:
-        description.trim() || getStepTypeOption(type).defaultDescription,
+        inline
+          ? type === "email" && subject.trim() ? `Subject: ${subject.trim()}\n\n${description}` : description
+          : description.trim() || getStepTypeOption(type).defaultDescription,
       dayLabel: `Day ${Math.max(1, day)}`,
       delayMinutes:
         `Day ${Math.max(1, day)}` === step.dayLabel
@@ -174,29 +189,8 @@ export function EditCampaignStepModal({
     }
   };
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Edit sequence step"
-      description={
-        onDraftChange
-          ? "Edits autosave to your campaign draft. Activation remains a separate confirmed action."
-          : "Update the message copy, channel, and timing. Save the campaign afterward to keep changes."
-      }
-      icon="edit"
-      size="lg"
-      footer={
-        <ModalFooterActions
-          onCancel={onClose}
-          cancelLabel={onDraftChange ? "Close" : "Cancel"}
-          primaryLabel={onDraftChange ? "Done" : "Save step"}
-          primaryType="submit"
-          formId="edit-campaign-step-form"
-        />
-      }
-    >
-      <form
+  const form = (
+    <form
         id="edit-campaign-step-form"
         onSubmit={handleSubmit}
         className="space-y-6"
@@ -242,6 +236,7 @@ export function EditCampaignStepModal({
         <ModalField label="Step title" required>
           <input
             className={modalInputClass}
+            aria-label="Step title"
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -251,16 +246,20 @@ export function EditCampaignStepModal({
           />
         </ModalField>
 
+        {inline && type === "email" && (
+          <ModalField label="Email subject"><input aria-label="Email subject" className={modalInputClass} value={subject} onChange={event => setSubject(event.target.value)} /></ModalField>
+        )}
         <ModalField
           label={
             type === "email"
-              ? "Email copy (optional first line: Subject: …)"
+              ? inline ? "Email body" : "Email copy (optional first line: Subject: …)"
               : type === "sms"
                 ? "SMS text"
                 : "Script / description"
           }
         >
           <textarea
+            aria-label={type === "email" ? "Email body" : type === "sms" ? "SMS text" : "Script or description"}
             className={`${modalInputClass} min-h-[140px] resize-y py-3`}
             value={description}
             onChange={(e) => {
@@ -276,6 +275,7 @@ export function EditCampaignStepModal({
           />
         </ModalField>
 
+        {inline && type === "sms" && <p>{description.length} characters</p>}
         {supportsAttachments ? (
           <div className="rounded-xl border border-outline-variant/15 bg-cream/40 p-4">
             <div className="flex items-start justify-between gap-3">
@@ -393,7 +393,38 @@ export function EditCampaignStepModal({
           </code>{" "}
           - they autofill when the campaign runs.
         </p>
+        {inline && (
+          <div className="campaign-studio-actions">
+            <button type="button" onClick={onClose}>Cancel</button>
+            <button type="submit" className="campaign-studio-primary" disabled={uploading}>Save Changes</button>
+          </div>
+        )}
       </form>
+  );
+  if (inline) return form;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Edit sequence step"
+      description={
+        onDraftChange
+          ? "Edits autosave to your campaign draft. Activation remains a separate confirmed action."
+          : "Update the message copy, channel, and timing. Save the campaign afterward to keep changes."
+      }
+      icon="edit"
+      size="lg"
+      footer={
+        <ModalFooterActions
+          onCancel={onClose}
+          cancelLabel={onDraftChange ? "Close" : "Cancel"}
+          primaryLabel={onDraftChange ? "Done" : "Save step"}
+          primaryType="submit"
+          formId="edit-campaign-step-form"
+        />
+      }
+    >
+      {form}
     </Modal>
   );
 }

@@ -293,6 +293,35 @@ grant select,insert,update on campaigns,campaign_steps,audit_logs to service_rol
     (await q("select name from campaigns where id=$1", [id(50)]))[0].name ===
       "Saved by legacy tab",
   );
+  await db.exec(`
+    create table campaign_recipients(id uuid, campaign_id uuid);
+    create table outbound_messages(id uuid, campaign_id text);
+    grant select on campaign_recipients, outbound_messages to service_role;
+  `);
+  const removal = fs.readFileSync("supabase/migrations/20261211143000_newsletter_draft_removal.sql", "utf8");
+  await db.exec("begin;" + removal.replace(/^begin;|^commit;/gm, "") + "rollback;");
+  await db.exec(removal);
+  const newsletter = { ...bp, id: "newsletter-synthetic", steps: [{ ...bp.steps[0], id: id(62) }] };
+  await q("select save_campaign_editor_draft($1,$2,0,$3,$4,null)", ["A",id(60),id(61),JSON.stringify(newsletter)]);
+  await db.exec("set role authenticated");
+  await denied("select remove_newsletter_draft($1,$2,1)", ["A",id(60)]);
+  await db.exec("set role service_role");
+  await denied("select remove_newsletter_draft($1,$2,1)", ["B",id(60)]);
+  await denied("select remove_newsletter_draft($1,$2,2)", ["A",id(60)]);
+  await db.exec("reset role");
+  await q("insert into campaign_recipients values($1,$2)", [id(63),id(60)]);
+  await denied("select remove_newsletter_draft($1,$2,1)", ["A",id(60)]);
+  await q("delete from campaign_recipients where id=$1", [id(63)]);
+  await q("insert into outbound_messages values($1,$2)", [id(63),id(60)]);
+  await denied("select remove_newsletter_draft($1,$2,1)", ["A",id(60)]);
+  await q("delete from outbound_messages where id=$1", [id(63)]);
+  await q("select remove_newsletter_draft($1,$2,1)", ["A",id(60)]);
+  await q("select remove_newsletter_draft($1,$2,1)", ["A",id(60)]);
+  await denied("select save_campaign_editor_draft($1,$2,1,$3,$4,null)", ["A",id(60),id(64),JSON.stringify(newsletter)]);
+  await denied("select claim_campaign_editor_activation($1,$2,1,$3,$4)", ["A",id(60),id(65),JSON.stringify(newsletter)]);
+  ok((await q("select state from campaign_editor_drafts where campaign_id=$1", [id(60)]))[0].state === "removed");
+  ok((await q("select id from campaign_steps where campaign_id=$1", [id(60)]))[0].id === id(62));
+  ok((await q("select count(*)::int n from audit_logs where entity_id=$1 and action='NEWSLETTER_DRAFT_REMOVED'", [id(60)]))[0].n === 1);
   await db.close();
   console.log(
     `PASS ${checks} isolated PostgreSQL checks: CAS, replay, ownership, retained step IDs, atomic rollback, history, activation locks, client denials. No hosted data.`,

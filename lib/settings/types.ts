@@ -80,6 +80,7 @@ export type SecuritySettings = {
 };
 
 export type UserSettings = {
+  pipelinePreferences?: import("zod").infer<typeof import("@/lib/contacts/pipeline/configuration").PipelinePreferences>;
   brandKit?: BrandKit;
   profile: UserProfileSettings;
   workspace: WorkspaceSettings;
@@ -95,6 +96,7 @@ export type UserSettings = {
 };
 
 export type SettingsResponse = {
+  effectiveInternalAccess?: {enabled:boolean;classification:string;version:number}|null;
   profileSync?: boolean;
   billingVerification?: {
     verified: boolean;

@@ -6,7 +6,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { PricingDetails } from "@/components/pricing/pricing-details";
 import { PlaybookCtaLink } from "@/components/landing/playbook-cta-link";
-import { LandingPricing } from "@/components/landing/landing-pricing";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { SITE_OFFER } from "@/lib/marketing/site-offer";
 import { PLAN_OPTIONS } from "@/lib/billing/plans";
@@ -42,7 +41,7 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
-      {aiLaunch ? <AiLaunchPricing launch={aiLaunch} /> : <LandingPricing />}
+      <AiLaunchPricing launch={aiLaunch} />
       <section
         className="approved-benefits landing-shell"
         aria-label="Shared plan benefits"
@@ -97,8 +96,8 @@ export default function PricingPage() {
       <section className="approved-team landing-shell">
         <p>
           <strong>Need more room to grow?</strong> Team starts at $
-          {PLAN_OPTIONS.find((plan) => plan.id === "team")!.price}/month with 5
-          users and custom volume.
+          {PLAN_OPTIONS.find((plan) => plan.id === "team")!.price}/month.
+          Shared workspace access is in development.
         </p>
         <Link href="/contact">Discuss Team →</Link>
       </section>

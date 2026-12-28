@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "./internal/service";
 import { writeAuditLog } from "@/lib/audit";
 import { loadStripeCustomerId, saveStripeCustomerId } from "@/lib/billing/settings-store";
 import { PAYG_RATES } from "@/lib/billing/plans";
@@ -21,6 +22,7 @@ export async function billPaygUsage(params: {
   /** Skip charge for mock/simulation sends */
   simulated?: boolean;
 }): Promise<{ billed: boolean; amountCents?: number; reason?: string }> {
+  if(await hasInternalAccess(params.ownerId))return {billed:false,reason:"internal_complimentary_no_stripe_charge"};
   if (params.simulated) {
     return { billed: false, reason: "simulated" };
   }

@@ -15,11 +15,14 @@ export const GET = withApiHandler(async (request: Request) => {
     .eq("owner_id", owner)
     .eq("campaign_id", id)
     .maybeSingle();
-  if (error)
+  if (error) {
+    console.error("[campaign-drafts] storage_read_failed", { code: error.code });
     return apiError(
       "Draft storage unavailable. Your local changes have not been saved to the server.",
-      { status: 503 },
+      { status: 503, code: "draft_storage_unavailable" },
     );
+  }
+  if (data?.state === "removed") return apiError("Newsletter draft not found.", { status: 404 });
   if (!data) return apiSuccess({ draft: null, versions: [], ownerId: owner });
   let versionQuery = supabaseAdmin
     .from("campaign_editor_versions")
@@ -146,6 +149,7 @@ export const POST = withApiHandler(async (request: Request) => {
     },
   );
   if (error) {
+    console.error("[campaign-drafts] storage_write_failed", { code: error.code });
     const conflict =
       /revision_conflict|draft_locked|revision_required|idempotency_mismatch/.test(
         error.message,
@@ -161,4 +165,28 @@ export const POST = withApiHandler(async (request: Request) => {
     );
   }
   return apiSuccess(data);
+});
+
+const Removal = z.object({
+  campaignId: z.string().uuid(),
+  revision: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(2_147_483_647)),
+});
+
+export const DELETE = withApiHandler(async (request: Request) => {
+  const owner = await requireUserId();
+  const { campaignId, revision } = Removal.parse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  );
+  const { error } = await supabaseAdmin.rpc("remove_newsletter_draft", {
+    p_owner: owner,
+    p_id: campaignId,
+    p_revision: revision,
+  });
+  if (error?.message.includes("not_found"))
+    return apiError("Newsletter draft not found.", { status: 404 });
+  if (error && /draft_locked|revision_conflict/.test(error.message))
+    return apiError("This draft changed or is no longer eligible for deletion.", { status: 409 });
+  if (error)
+    return apiError("Newsletter draft deletion is unavailable.", { status: 503 });
+  return apiSuccess({ campaignId });
 });

@@ -1,0 +1,45 @@
+RECOMMENDED CAMPAIGN RESPONSES — LIVE URLS VERIFIED, NOT SUBMITTED
+All three sender-specific URLs returned HTTP 200 on December 5, 2026 on deployment dpl_JAACdP2tBvNcCs4m1b9bv42wgj3A. Live consent persistence and authenticated owner review remain unverified: the runner POST is blocked by its HTTPS proxy and the current audit count is zero. Do not resubmit until a controlled browser submission and owner review have been verified.
+
+Legal sender: KIKZENY CARTAGENA LLC
+Real estate business website: https://www.kikrealty.com
+Technology provider: MyARI, https://www.myari.io (NOT the sender for this program)
+Public owner consent URL (HTTP 200 verified): https://www.myari.io/sms-consent/kikrealty
+Sender Privacy Policy (HTTP 200 verified): https://www.myari.io/sms-consent/kikrealty/privacy
+Sender SMS Terms (HTTP 200 verified): https://www.myari.io/sms-consent/kikrealty/terms
+Support: Kikzenyc@gmail.com; +1 (215) 359-6910
+Current registered use case: LOW_VOLUME_MIXED (owner-reported). Confirm Twilio eligibility and actual traffic; do not change merely because of 30907.
+
+Campaign description:
+KIKZENY CARTAGENA LLC uses SMS for its own real estate clients and prospective clients who request communications and provide documented permission. Service messages concern appointments, showing arrangements and follow-ups to real estate inquiries. Separately opted-in marketing messages concern property listings, home-search alerts and real estate offers. Every message identifies KIKZENY CARTAGENA LLC. This campaign does not carry unrelated MyARI subscribers' messages. MyARI is the CRM technology provider. Recipients may reply STOP to unsubscribe or HELP for assistance.
+
+Message flow / opt-in:
+People visit https://www.myari.io/sms-consent/kikrealty, a public page hosted by MyARI for KIKZENY CARTAGENA LLC and linked to https://www.kikrealty.com. They enter the mobile number they use and may independently select optional, unchecked service and marketing SMS boxes. Each box identifies KIKZENY CARTAGENA LLC, the relevant message purpose, recurring messages with variable frequency, message/data rates, STOP/HELP, and that consent is not a condition of purchase. Sender Privacy Policy: https://www.myari.io/sms-consent/kikrealty/privacy. SMS Terms: https://www.myari.io/sms-consent/kikrealty/terms. Preferences can be saved with both boxes unchecked. The server records the choices, sender, phone, disclosure version/text, source, receipt and timestamp. A public submission does not itself prove phone control or enable sending. The business reviews supporting written or recorded-call evidence before SMS authorization. Imported CRM contacts or a prior generic Yes do not establish consent for this program. Existing opt-outs remain suppressed. No automated enrollment occurs on submission.
+
+Sample 1 — appointment (only for appropriate service consent):
+Hi [First Name], this is Kikzeny with KIKZENY CARTAGENA LLC, confirming the showing you requested for [date/time]. Reply STOP to opt out or HELP for help.
+
+Sample 2 — requested follow-up (only within documented scope):
+Hi [First Name], Kikzeny with KIKZENY CARTAGENA LLC here, following up on your real estate inquiry. Would you like to arrange a consultation? Reply STOP to opt out or HELP for help.
+
+Sample 3 — property marketing (separate marketing consent required):
+Hi [First Name], this is Kikzeny with KIKZENY CARTAGENA LLC. You requested property alerts; here is a matching home: [verified property link]. Reply STOP to opt out or HELP for help.
+
+Proposed STOP response — configure/verify with Twilio, not already claimed active:
+KIKZENY CARTAGENA LLC: You are unsubscribed from this SMS program and will receive no further messages. For assistance, contact Kikzenyc@gmail.com or (215) 359-6910.
+
+Proposed HELP response — configure/verify with Twilio, not already claimed active:
+KIKZENY CARTAGENA LLC real estate SMS help: contact Kikzenyc@gmail.com or (215) 359-6910. Message frequency varies; message and data rates may apply. Reply STOP to opt out.
+
+Keywords:
+Verify actual Messaging Service Advanced Opt-Out configuration. Do not claim keywords are configured based on this draft. Do not promise START clears internal suppression; renewed documented permission and review remain necessary.
+
+Content flags:
+Embedded links: YES only if actual property/site links will be sent (sample 3 assumes this).
+Embedded phone numbers: YES if actual HELP/support messages include the support number.
+Direct lending/loan arrangements: NO for the described real estate program; do not advertise or send lending offers under this submission.
+Age-gated content: NO for the described program.
+Number +17602497947: unchanged; no assignment or activation decision is made here.
+
+Twilio operator/support question:
+Please confirm whether our existing approved KIKZENY CARTAGENA LLC Brand can be retained for that entity's own real estate campaign, and the supported way to correct its business website from the MyARI CRM domain to https://www.kikrealty.com. The sender-specific opt-in is hosted at the URLs above and must be live before submission. Please confirm whether the existing Error 30907 rejected Low Volume Mixed campaign can be edited under our account, or what action is required, without deleting/recreating any resource or incurring a fee before our authorization. This is NOT a shared campaign for unrelated MyARI subscribers.

@@ -16,9 +16,21 @@ import {
   type FeaturePageConfig,
   type FeaturePageSlug,
 } from "@/lib/seo/feature-pages";
-import { breadcrumbSchema, softwareApplicationSchema } from "@/lib/seo/schema";
+import { breadcrumbSchema, productPageSchema } from "@/lib/seo/schema";
+
+import type { GuideSlug } from "@/lib/seo/workflow-guides";
+
+const examples: Partial<Record<FeaturePageSlug, [GuideSlug, string]>> = {
+  "lead-management": ["real-estate-crm-demo", "Organize a buyer’s showing notes"],
+  "automated-follow-up": ["real-estate-campaign-studio", "Practice a two-email follow-up"],
+  "campaign-builder": ["real-estate-campaign-studio", "Build an open-house campaign draft"],
+  "ai-assistant": ["real-estate-ai-assistant", "Try a showing recap prompt"],
+  "pipeline-management": ["real-estate-closing-goals", "Calculate a closing goal"],
+  "email-automation": ["seguimiento-inmobiliario-bilingue", "See a bilingual follow-up example"],
+};
 
 export function FeatureLandingPage({ page }: { page: FeaturePageConfig }) {
+  const example = examples[page.slug];
   const showcase = FEATURE_SHOWCASES[page.slug],
     image = PRODUCT_CAPTURES[showcase.capture];
   const portrait = image.height > image.width;
@@ -42,7 +54,7 @@ export function FeatureLandingPage({ page }: { page: FeaturePageConfig }) {
     <MarketingShell>
       <JsonLd
         data={[
-          softwareApplicationSchema({
+          productPageSchema({
             name: page.title,
             description: page.description,
             url: page.path,
@@ -92,6 +104,13 @@ export function FeatureLandingPage({ page }: { page: FeaturePageConfig }) {
             />
           </div>
         </section>
+        {page.availability && (
+          <aside className="landing-shell" aria-label="Feature availability">
+            <p className="rounded-xl border border-taupe/30 bg-ivory p-5 text-base leading-relaxed text-ink">
+              <strong className="mb-1 block">Before you start</strong>{page.availability}
+            </p>
+          </aside>
+        )}
         <section id="workspace" className="feature-workspace landing-shell">
           <div className="feature-section-heading">
             <div>
@@ -161,6 +180,11 @@ export function FeatureLandingPage({ page }: { page: FeaturePageConfig }) {
                 {section.paragraphs.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
+                {i === 0 && example && (
+                  <Link href={`/resources/${example[0]}`} className="public-text-link">
+                    {example[1]} →
+                  </Link>
+                )}
                 {section.bullets ? (
                   <ul className="feature-checks">
                     {section.bullets.map((b) => (

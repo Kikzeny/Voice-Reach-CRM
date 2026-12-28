@@ -1,0 +1,65 @@
+{
+  "policyVersion": "myari-internal-2026-12-11-v4",
+  "status": "approved-in-principle-staging-tested-production-execution-not-authorized",
+  "accounts": [
+    {
+      "ownerId": "user_3K3RSKGuUrGj35waMWovWke7S9K",
+      "role": "personal-founder",
+      "monthlyBudgetUsd": 100,
+      "budgetStatus": "approved-in-principle-not-provider-spending-activation"
+    },
+    {
+      "ownerId": "user_3LbCsPoH76YvWJhXwzhHPzltnoR",
+      "role": "separate-internal-tenant",
+      "monthlyBudgetUsd": 100,
+      "budgetStatus": "approved-in-principle-not-provider-spending-activation"
+    }
+  ],
+  "authority": "exact-separately-verified-immutable-Clerk-ID",
+  "inheritance": "none",
+  "expiresAt": null,
+  "stripeSubscriptionRequired": false,
+  "dailyLimits": {
+    "smsSegments": 10000,
+    "emailRecipients": 10000,
+    "voicemailDrops": 10000,
+    "aiInteractions": 10000
+  },
+  "monthlyNumericalLimits": null,
+  "aiTier": "highest-existing-pro",
+  "spendingCapPrecedesNumericalLimits": true,
+  "automaticOverages": false,
+  "spendingApproved": false,
+  "realProviderActivationEnabled": false,
+  "warnings": {
+    "thresholds": [
+      75,
+      90
+    ],
+    "delivery": "in-app-only",
+    "dollarThresholdsAtCurrentCaps": [
+      75,
+      90
+    ]
+  },
+  "adjustability": {
+    "newDeploymentForLimitsRequired": false,
+    "actor": "personal-founder-only",
+    "storage": "versioned-owner-bound-append-only-existing-audit_logs",
+    "compareAndSwap": true,
+    "editsInvalidateSpendingApproval": true
+  },
+  "ordinarySubscriberRules": "unchanged",
+  "rawStripeRecords": "unchanged",
+  "usageHistory": "unchanged",
+  "helloContactAllowance": 30000,
+  "allProductionMutationAuthorization": false,
+  "remainingPaidTransportGates": [
+    "current verified all-variable-fee pricing contracts and historical/fixed opening allocations",
+    "hosted signed-in acceptance",
+    "separate paid activation authorization",
+    "existing carrier/consent/suppression/DNC/quiet-hours/tenant/security gates"
+  ],
+  "combinedMonthlyMaximumVariableProviderUsd": 200,
+  "budgetBoundaryImplementation": "actual communications and AI HTTP submission; verified scoped ceiling, atomic reserve, duplicate and uncertain protection"
+}
