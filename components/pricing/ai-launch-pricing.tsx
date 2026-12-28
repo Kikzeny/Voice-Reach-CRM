@@ -60,7 +60,7 @@ export function AiLaunchPricing({
                 )}
                 <header>
                   <h3>{plan.name}</h3>
-                  <p>{underlyingCrm(plan.id).description}</p>
+                  <p>{plan.id === "pro" ? "High-volume agent" : underlyingCrm(plan.id).description}</p>
                 </header>
                 <div className="approved-price">
                   <strong>${plan.monthly}</strong>
@@ -74,9 +74,7 @@ export function AiLaunchPricing({
                     {underlyingCrm(plan.id).contactLimit?.toLocaleString()}{" "}
                     contacts
                   </li>
-                  <li>
-                    {underlyingCrm(plan.id).usersIncluded} included CRM users
-                  </li>
+                  <li>Single-user workspace today</li>
                   <li>
                     Existing {underlyingCrm(plan.id).name} CRM capabilities
                   </li>

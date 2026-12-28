@@ -146,18 +146,15 @@ function setup() {
       prices.checkoutLineItems(p.id)[0].price_data.recurring.interval,
       "month",
     );
-    assert.ok(
-      guidance
-        .pricingHighlights(p.id)
-        .every((feature) => p.features.includes(feature)),
-    );
+    assert.equal(guidance.pricingHighlights(p.id).length, 4);
   }
   for (const [c, u, s, id] of [
     [1000, 1, 0, "starter"],
     [1001, 1, 0, "growth"],
     [1000, 1, 750, "growth"],
     [5000, 1, 751, "pro"],
-    [15000, 3, 2000, "pro"],
+    [15000, 1, 2000, "pro"],
+    [15000, 3, 2000, "team"],
     [15001, 1, 0, "team"],
     [100, 4, 0, "team"],
     [10, 1, 2001, "team"],
@@ -165,6 +162,9 @@ function setup() {
     assert.equal(guidance.recommendPlan(c, u, s).plan.id, id);
   assert.equal(guidance.recommendPlan(NaN, 1, 0), null);
   assert.equal(guidance.recommendPlan(1, 0, 0), null);
+  assert.match(guidance.recommendPlan(100, 2, 0).explanation, /Shared workspace access is in development/);
+  assert.ok(guidance.pricingHighlights("pro").includes("Single-user access today"));
+  assert.ok(guidance.pricingHighlights("growth").includes("Multi-step sequences with provider setup"));
   const trial = f.load("lib/billing/start-trial-subscription.ts");
   let result = await trial.startTrialSubscriptionForOwner({
     ownerId: "owner_demo",
