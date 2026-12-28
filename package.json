@@ -51,7 +51,7 @@
     "test:pricing-billing": "node scripts/pricing-billing.test.cjs",
     "test:campaign-premium": "node scripts/campaign-premium.test.cjs",
     "test:assistant": "node scripts/assistant-operating.test.cjs && node scripts/assistant-production-connectivity-check.test.mjs && npm run test:assistant-workspace && npm run test:assistant-personalization",
-    "test:ai-pricing": "node scripts/ai-pricing.test.cjs",
+    "test:ai-pricing": "node scripts/ai-pricing.test.cjs && node scripts/stripe-billing-receipts.test.cjs",
     "test:ai-usage-db": "node scripts/ai-usage-database.test.cjs",
     "test:assistant-browser": "node scripts/assistant-browser.test.cjs",
     "test:assistant-messaging": "node scripts/assistant-messaging.test.cjs && node scripts/assistant-messaging-safety.test.cjs && node scripts/assistant-repair.test.cjs",
