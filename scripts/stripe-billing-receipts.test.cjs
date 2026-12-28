@@ -14,11 +14,12 @@ const { PGlite } = require("@electric-sql/pglite");
         created_at timestamptz not null default now()
       ); grant select,insert on public.audit_logs to service_role;`);
     await db.exec(fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261223060000_stripe_billing_receipts.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261228195000_stripe_billing_pause_receipts.sql"), "utf8"));
     const defaults = {profile:{fullName:""}, workspace:{name:"New"}, team:[], billing:{voiceMinutesUsed:0}};
     const billing = (planId, price, status) => ({planId,planName:planId,monthlyPrice:price,subscriptionStatus:status,voiceMinutesLimit:100,voiceMinutesUsed:0});
-    const run = async (id, created, owner, customer, b) => (
+    const run = async (id, created, owner, customer, b, type = "customer.subscription.updated") => (
       await db.query("select public.apply_stripe_billing_event($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb) as result",
-        [id,"customer.subscription.updated",created,owner,customer,JSON.stringify(b),JSON.stringify(defaults)])
+        [id,type,created,owner,customer,JSON.stringify(b),JSON.stringify(defaults)])
     ).rows[0].result;
     const count = async (owner, action) => Number((await db.query("select count(*) as n from audit_logs where owner_id=$1 and action=$2",[owner,action])).rows[0].n);
     const latest = async owner => (await db.query("select metadata->'settings' as settings from audit_logs where owner_id=$1 and action='SETTINGS_SAVED' order by created_at desc,id desc limit 1",[owner])).rows[0].settings;
@@ -64,8 +65,18 @@ const { PGlite } = require("@electric-sql/pglite");
     await db.exec("set role service_role");
     assert.equal(await run("evt_service",104,"owner_a","cus_a",billing("starter",49,"active")),"applied");
     assert.equal(await run("evt_service",104,"owner_a","cus_a",billing("starter",49,"active")),"duplicate");
+    const lifecycle = (id, created, status, type) =>
+      run(id, created, "owner_trial", "cus_trial", billing("starter", 65, status), type);
+    assert.equal(await lifecycle("evt_trial", 100, "trialing", "customer.subscription.created"), "applied");
+    assert.equal(await lifecycle("evt_pause", 101, "paused", "customer.subscription.paused"), "applied");
+    assert.equal(await lifecycle("evt_failed", 102, "paused", "invoice.payment_failed"), "applied");
+    assert.equal((await latest("owner_trial")).billing.subscriptionStatus, "paused");
+    assert.equal(await lifecycle("evt_resume", 103, "active", "customer.subscription.resumed"), "applied");
+    assert.equal(await lifecycle("evt_old_pause", 102, "paused", "customer.subscription.updated"), "stale");
+    assert.equal(await lifecycle("evt_resume", 103, "active", "customer.subscription.resumed"), "duplicate");
+    assert.equal((await latest("owner_trial")).billing.subscriptionStatus, "active");
     await db.exec("reset role");
     assert.equal((await latest("owner_a")).billing.monthlyPrice,49);
-    console.log("Stripe receipt SQL: duplicate, retry atomicity, stale event, upgrade/downgrade, tenant isolation, and role denial passed");
+    console.log("Stripe receipt SQL: pause and resume, duplicate, retry atomicity, stale event, upgrade/downgrade, tenant isolation, and role denial passed");
   } finally { await db.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});
