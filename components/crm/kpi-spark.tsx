@@ -10,7 +10,7 @@ export function KpiSpark({ variant, className }: KpiSparkProps) {
     return (
       <svg
         viewBox="0 0 48 32"
-        className={cn("h-8 w-12 text-emerald-muted/80", className)}
+        className={cn("workspace-brand-spark h-8 w-12 text-emerald-muted/80", className)}
         aria-hidden
       >
         {[6, 14, 10, 22, 16, 26, 20].map((h, i) => (
@@ -30,7 +30,7 @@ export function KpiSpark({ variant, className }: KpiSparkProps) {
   }
 
   return (
-    <svg viewBox="0 0 56 28" className={cn("h-7 w-14 text-emerald-muted/70", className)} aria-hidden>
+    <svg viewBox="0 0 56 28" className={cn("workspace-brand-spark h-7 w-14 text-emerald-muted/70", className)} aria-hidden>
       <polyline
         fill="none"
         stroke="currentColor"

@@ -1037,3 +1037,12 @@ html[data-dashboard-route="campaigns"] .dashboard-main > div:last-child {
   font-size: 54px;
   opacity: 0.55;
 }
+
+.cl-studio-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.cl-studio-entry .cl-primary { background: #173d2b; color: #fff; }

@@ -1,10 +1,21 @@
 "use client";
 
+import { useWorkspaceBrandStyle } from "@/components/branding/workspace-brand-provider";
 import { AddCampaignPeopleModal } from "@/components/campaigns/add-campaign-people-modal";
+import { useAuth } from "@clerk/nextjs";
+import { EditCampaignStepModal } from "@/components/crm/edit-campaign-step-modal";
+import { campaignFromApi, createBlankCampaign } from "@/lib/crm/campaign-blueprint";
+import { campaignDurationFromSteps } from "@/lib/crm/campaign-steps";
+import { useCampaignDraft } from "@/lib/hooks/use-campaign-draft";
+import type { CampaignDefinition } from "@/lib/crm/types";
+import { campaignCollection } from "./campaign-collections";
+import { PersonalizedPreviewModal } from "./personalized-preview-modal";
 import { TestCampaignRunModal } from "@/components/campaigns/test-campaign-run-modal";
+import Image from "next/image";
+import "./campaign-studio.css";
 import { LuxuryCard } from "@/components/crm/luxury-card";
 import { EngagementTimeline } from "@/components/engagement/engagement-timeline";
-import { Icon } from "@/components/ui/icon";
+import { Icon as SharedIcon } from "@/components/ui/icon";
 import { safeFetch } from "@/lib/api-response";
 import { cn } from "@/lib/cn";
 import {
@@ -12,11 +23,15 @@ import {
   contactMatchesCategory,
 } from "@/lib/contacts/categories";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Campaign = {
   id: string;
   name: string;
+  description?: string | null;
+  audience?: string | null;
+  goals?: string[] | null;
+  category?: string | null;
   status: "draft" | "queued" | "sending" | "sent" | "partial" | "failed";
   provider: string;
   script_id: string;
@@ -41,6 +56,7 @@ type Step = {
     | "voicemail"
     | "sms"
     | "email"
+    | "retargeting"
     | "avatar_video"
     | "task"
     | "callback"
@@ -52,7 +68,7 @@ type Step = {
   time_label: string | null;
   status: string;
   voice_asset_id?: string | null;
-  conditions?: { voiceAssetId?: string } | null;
+  conditions?: { voiceAssetId?: string; attachments?: { id: string; fileName: string }[] } | null;
 };
 
 type BlockedRecipient = {
@@ -114,8 +130,16 @@ type ApiData = {
   recipients: Recipient[];
   runs: StepRun[];
   blockedReport: BlockedRecipient[];
+  engagement?: { event_type: string; channel: string | null }[];
   deliveryMetrics?: {
     messages: number;
+    queued?: number;
+    submitted?: number;
+    accepted?: number;
+    sent?: number;
+    replied?: number;
+    opened?: number;
+    clicked?: number;
     delivered: number;
     failed: number;
     deliveryRate: number | null;
@@ -149,6 +173,10 @@ type ApiData = {
   };
 };
 
+function Icon(props: React.ComponentProps<typeof SharedIcon>) {
+  return <span aria-hidden="true" className="campaign-icon"><SharedIcon {...props} /></span>;
+}
+
 type Toast = { message: string; tone: "success" | "error" };
 
 const STEP_ICONS: Record<Step["type"], string> = {
@@ -156,6 +184,7 @@ const STEP_ICONS: Record<Step["type"], string> = {
   sms: "sms",
   email: "mail",
   avatar_video: "smart_display",
+  retargeting: "ads_click",
   task: "task_alt",
   callback: "phone_callback",
   wait: "schedule",
@@ -171,17 +200,35 @@ const STATUS_STYLES: Record<Campaign["status"], string> = {
 };
 
 export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
+  const brandStyle = useWorkspaceBrandStyle(true);
+  const { userId } = useAuth();
+  const [inlineStepId, setInlineStepId] = useState<string | null>(null);
+  const [inlineScope, setInlineScope] = useState<{ owner: string; id: string; baseUpdatedAt: string } | null>(null);
+  const [inlineDraft, setInlineDraft] = useState<CampaignDefinition>(createBlankCampaign);
   const [data, setData] = useState<ApiData | null>(null);
+  const inlineEnabled = !!userId && inlineScope?.owner === userId && inlineScope?.id === campaignId &&
+    data?.campaign.status === "draft" && !data.campaign.live_launched && data.runs.length === 0;
+  const journeyDraft = useCampaignDraft(
+    userId ?? undefined,
+    campaignId,
+    inlineEnabled,
+    inlineDraft,
+    setInlineDraft,
+    inlineScope?.baseUpdatedAt,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [launchSaving, setLaunchSaving] = useState(false);
+  const [tab, setTab] = useState<"Sequence"|"Audience"|"Performance"|"Settings">("Sequence");
+  const journeyDialog = useRef<HTMLDialogElement>(null);
+  const [personalizedOpen, setPersonalizedOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [tickingRunner, setTickingRunner] = useState(false);
   const [modeSaving, setModeSaving] = useState(false);
-  const [launchSaving, setLaunchSaving] = useState(false);
+  const [testRunOpen, setTestRunOpen] = useState(false);
   const [liveOutboundAllowed, setLiveOutboundAllowed] = useState(false);
   const [addPeopleOpen, setAddPeopleOpen] = useState(false);
-  const [testRunOpen, setTestRunOpen] = useState(false);
   const [selectedRecipientIds, setSelectedRecipientIds] = useState<Set<string>>(
     new Set(),
   );
@@ -200,7 +247,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
       setData(envelope.data);
       setError(null);
     } else {
-      setError(envelope.error);
+      setError("Campaign details could not be loaded. Please retry or contact MyARI support.");
     }
   }, [campaignId]);
 
@@ -414,7 +461,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
     }
   };
 
-  const recipients = data?.recipients ?? [];
+  const recipients = useMemo(() => data?.recipients ?? [], [data?.recipients]);
 
   const existingContactIds = useMemo(
     () =>
@@ -585,369 +632,166 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
     );
   }
 
-  const { campaign, steps, runs, blockedReport, counts, runCounts } = data;
+  const { campaign, steps, blockedReport, counts, runCounts } = data;
+  const canEditInline = !!userId && campaign.status === "draft" && !campaign.live_launched && data.runs.length === 0;
+  const editTouchpoint = (stepId: string) => {
+    if (!canEditInline || !userId) return;
+    if (!inlineEnabled) {
+      setInlineDraft(campaignFromApi(campaign, steps, {
+        description: campaign.description ?? "",
+        audience: campaign.audience ?? "Selected contacts",
+        goals: campaign.goals ?? [],
+      }));
+      setInlineScope({ owner: userId, id: campaignId, baseUpdatedAt: campaign.updated_at });
+    }
+    setInlineStepId(stepId);
+  };
   const deliveryRate = data.deliveryMetrics?.deliveryRate;
 
-  return (
-    <div className="luxury-page p-8 max-w-[1400px] w-full mx-auto space-y-8">
-      {toast ? (
-        <div
-          className={cn(
-            "fixed bottom-6 right-6 z-[150] flex max-w-sm items-center gap-2 rounded-xl border px-4 py-3 shadow-card",
-            toast.tone === "success"
-              ? "border-emerald-muted/30 bg-ivory"
-              : "border-error/30 bg-ivory",
-          )}
-          role="status"
-        >
-          <Icon
-            name={toast.tone === "success" ? "check_circle" : "error"}
-            className={
-              toast.tone === "success" ? "text-emerald-muted" : "text-error"
-            }
-          />
-          <span className="text-[14px] text-ink">{toast.message}</span>
+  const active = campaign.provider !== "mock" && !!campaign.live_launched;
+  const paused = campaign.provider !== "mock" && !campaign.live_launched && campaign.status !== "draft";
+  const duration = Math.max(1, ...steps.map(step => Math.floor(step.delay_minutes / 1440) + 1));
+  const collection = campaignCollection(campaign.category, campaign.name);
+  const statusLabel = active ? "Active" : paused ? "Paused" : campaign.status === "draft" ? "Draft" : "Not launched";
+  const editorHref = `/dashboard/campaigns?edit=${campaignId}#campaign-builder`;
+  const delivered = campaign.provider !== "mock" ? data.deliveryMetrics?.delivered ?? "—" : "—";
+  const hasDeliveryEvidence = campaign.provider !== "mock" && Boolean(data.deliveryMetrics?.messages);
+  const deliveryFacts = [
+    { label: "Provider queued", value: data.deliveryMetrics?.queued },
+    { label: "Submitted", value: data.deliveryMetrics?.submitted },
+    { label: "Provider accepted", value: data.deliveryMetrics?.accepted },
+    { label: "Provider-confirmed sent", value: data.deliveryMetrics?.sent },
+    { label: "Delivered", value: data.deliveryMetrics?.delivered },
+    { label: "Failed", value: data.deliveryMetrics?.failed },
+    { label: "Replied", value: data.deliveryMetrics?.replied },
+    { label: "Opened", value: data.deliveryMetrics?.opened },
+    { label: "Clicked", value: data.deliveryMetrics?.clicked },
+  ];
+  const recentOptOuts = data.engagement?.filter(event => event.event_type === "opt_out") ?? [];
+  const missingCopy = steps.some(step => ["email", "sms", "voicemail", "avatar_video"].includes(step.type) && !step.description?.trim());
+  const readiness = [
+    { label: "Campaign sequence", detail: steps.length ? `${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "Add a step", ready: steps.length > 0 },
+    { label: "Messaging content", detail: !steps.length || missingCopy ? "Review message content" : "Review personalization and recordings", ready: false },
+    { label: "Audience", detail: !counts.total ? "Add contacts" : counts.eligible === counts.total ? `${counts.eligible} eligible` : `${counts.eligible} eligible · Review restrictions`, ready: counts.total > 0 && counts.eligible === counts.total },
+    { label: "Delivery readiness", detail: liveOutboundAllowed ? "Review channels and schedule" : "Live messaging is currently unavailable", ready: false },
+  ];
+  const timing = (step: Step) => step.day_label ?? `Day ${Math.floor(step.delay_minutes / 1440) + 1}`;
+  const channelLabel = (step: Step) => step.type === "sms" ? "SMS" : step.type.replace("_", " ");
+  const tabIcons = { Sequence: "route", Audience: "group", Performance: "insights", Settings: "tune" };
+  return <div className="campaign-studio" style={brandStyle}>
+    {toast && <p className="campaign-studio-toast" role="status">{toast.message}</p>}
+    <Link className="campaign-back" href="/dashboard/campaigns"><Icon name="arrow_back" /> All campaigns</Link>
+    <header className="campaign-studio-hero">
+      <div className="campaign-hero-art"><Image src={collection.hero} alt="" fill style={{ objectPosition: collection.focus }} sizes="(max-width: 650px) 75vw, 62vw" /></div>
+      <div className="campaign-hero-copy">
+        <p className="campaign-eyebrow">The Campaign Studio</p>
+        <h1>{campaign.name}</h1>
+        <p className="campaign-description">{campaign.description?.trim() || collection.description}</p>
+        <div className="campaign-meta"><span>{statusLabel}</span><span>{collection.label}</span></div>
+      </div>
+    </header>
+    <div className="campaign-layout">
+    <div className="campaign-main">
+    <nav className="campaign-studio-actions" aria-label="Campaign actions">
+      {!active && <Link href={editorHref}><Icon name="edit" /> Edit Campaign</Link>}
+      {active && <button disabled={launchSaving} onClick={() => void setLiveLaunched(false)}><Icon name="pause" /> Pause Campaign</button>}
+      <button onClick={() => setAddPeopleOpen(true)}><Icon name="person_add" /> Add Contacts</button>
+      {active
+        ? <button className="campaign-studio-primary" onClick={() => setTab("Performance")}><Icon name="insights" /> View Performance</button>
+        : campaign.provider !== "mock" && (
+          <button className="campaign-studio-primary" disabled={launchSaving || !liveOutboundAllowed} onClick={() => void setLiveLaunched(true)}>
+            <Icon name="arrow_forward" /> {launchSaving ? "Launching…" : paused ? "Resume Campaign" : "Launch Campaign"}
+          </button>
+        )}
+    </nav>
+    <dl className="campaign-studio-metrics">
+      {[
+        { label: "Sequence Steps", value: steps.length, icon: "route" },
+        { label: "Contacts Enrolled", value: counts.total, icon: "group" },
+        { label: "Messages Delivered", value: delivered, icon: "mark_email_read" },
+        { label: "Response Rate", value: "—", icon: "forum" },
+      ].map(metric => (
+        <div key={metric.label}>
+          <Icon name={metric.icon} />
+          <div><dt>{metric.label}</dt><dd>{metric.value}</dd></div>
         </div>
-      ) : null}
-
-      <Link
-        href="/dashboard/campaigns"
-        className="inline-flex items-center gap-1 text-[14px] text-taupe transition-colors hover:text-rose-gold-deep"
-      >
-        <Icon name="arrow_back" className="text-[18px]" />
-        Back to campaigns
-      </Link>
-
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-taupe">
-              Campaign
-            </p>
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
-                STATUS_STYLES[campaign.status],
-              )}
-            >
-              {campaign.status}
-            </span>
-            <span className="rounded-full bg-cream px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-taupe">
-              {campaign.provider}
-            </span>
-            {campaign.provider === "mock" ? (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                Simulation - not live phone/SMS
-              </span>
-            ) : campaign.live_launched ? (
-              <span className="rounded-full bg-error/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-error">
-                LIVE · launched
-              </span>
-            ) : (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                LIVE · not launched (safe idle)
-              </span>
-            )}
+      ))}
+    </dl>
+    <div role="tablist" aria-label="Campaign workspace" className="campaign-studio-tabs">{(["Sequence","Audience","Performance","Settings"] as const).map(t => <button key={t} id={`campaign-tab-${t}`} role="tab" aria-selected={tab===t} aria-controls={`campaign-panel-${t}`} tabIndex={tab === t ? 0 : -1} onKeyDown={e => { const tabs = ["Sequence","Audience","Performance","Settings"] as const; const i = tabs.indexOf(t); const next = e.key === "ArrowRight" ? tabs[(i+1)%4] : e.key === "ArrowLeft" ? tabs[(i+3)%4] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[3] : null; if(next){e.preventDefault();setTab(next);requestAnimationFrame(() => document.getElementById(`campaign-tab-${next}`)?.focus());} }} onClick={() => setTab(t)}><Icon name={tabIcons[t]} /><span>{t}</span></button>)}</div>
+    <section role="tabpanel" id={`campaign-panel-${tab}`} aria-labelledby={`campaign-tab-${tab}`}>
+    {tab === "Sequence" && (
+      <section className="campaign-sequence">
+        <div className="campaign-section-heading">
+          <div>
+            <h2>The relationship journey</h2>
+            <p>{steps.length ? `${steps.length} ${steps.length === 1 ? "touchpoint" : "touchpoints"} · ${duration === 1 ? "Same day" : `Through day ${duration}`}` : "Add your first step in Edit Campaign."}</p>
           </div>
-          <h1 className="mt-2 font-serif text-[36px] font-semibold text-ink">
-            {campaign.name}
-          </h1>
-          <p className="mt-1 text-[13px] text-taupe">
-            Created {new Date(campaign.created_at).toLocaleDateString()} · last
-            updated {new Date(campaign.updated_at).toLocaleString()}
-          </p>
-          {!liveOutboundAllowed ? (
-            <p className="mt-3 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">
-              Live outbound is paused for demo safety. The auto-scheduler will
-              not deliver real voicemails or SMS. Use Simulation, or set{" "}
-              <span className="font-medium">ALLOW_LIVE_OUTBOUND=true</span> in
-              Vercel when ready to go live.
-            </p>
-          ) : null}
-          {data?.diagnostics?.hint ? (
-            <p className="mt-3 max-w-2xl rounded-xl border border-rose-gold/30 bg-rose-gold/5 px-3 py-2 text-[13px] text-ink">
-              <span className="font-medium text-rose-gold-deep">
-                Send pipeline:{" "}
-              </span>
-              {data.diagnostics.hint}
-              {data.diagnostics.scheduledDueNow > 0 ? (
-                <span className="text-taupe">
-                  {" "}
-                  ({data.diagnostics.scheduledDueNow} due now
-                  {data.diagnostics.nextScheduledAt
-                    ? ` · next at ${new Date(data.diagnostics.nextScheduledAt).toLocaleString()}`
-                    : ""}
-                  )
-                </span>
-              ) : null}
-            </p>
-          ) : null}
+          {!!steps.length && <button className="campaign-button campaign-preview-button" onClick={() => journeyDialog.current?.showModal()}><Icon name="visibility" /> Preview Journey</button>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={modeSaving || campaign.provider === "mock"}
-            onClick={() => void setCampaignMode("mock")}
-            className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-[13px] font-medium text-amber-950 disabled:opacity-50"
-          >
-            <Icon name="science" className="text-[18px]" />
-            {modeSaving ? "Saving…" : "Use Simulation"}
-          </button>
-          <button
-            type="button"
-            disabled={modeSaving || campaign.provider !== "mock"}
-            onClick={() => void setCampaignMode("live")}
-            className="inline-flex items-center gap-2 rounded-full border border-error/30 bg-error/5 px-4 py-2 text-[13px] font-medium text-error disabled:opacity-50"
-          >
-            <Icon name="campaign" className="text-[18px]" />
-            {modeSaving ? "Saving…" : "Switch to Live"}
-          </button>
-          {campaign.provider !== "mock" && !campaign.live_launched ? (
-            <button
-              type="button"
-              disabled={launchSaving || !liveOutboundAllowed}
-              onClick={() => void setLiveLaunched(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-error px-5 py-2 text-[13px] font-medium text-ivory shadow-card transition-opacity hover:opacity-95 disabled:opacity-50"
-            >
-              <Icon name="rocket_launch" className="text-[18px]" />
-              {launchSaving ? "Launching…" : "Launch campaign"}
-            </button>
-          ) : null}
-          {campaign.provider !== "mock" && campaign.live_launched ? (
-            <button
-              type="button"
-              disabled={launchSaving}
-              onClick={() => void setLiveLaunched(false)}
-              className="inline-flex items-center gap-2 rounded-full border border-outline-variant/40 bg-ivory px-5 py-2 text-[13px] font-medium text-ink hover:bg-champagne disabled:opacity-50"
-            >
-              <Icon name="pause_circle" className="text-[18px]" />
-              {launchSaving ? "Pausing…" : "Pause sending"}
-            </button>
-          ) : null}
-          <Link
-            href={`/dashboard/campaigns?edit=${campaignId}#campaign-builder`}
-            className="inline-flex items-center gap-2 rounded-full border border-outline-variant/30 bg-ivory px-5 py-2 text-[13px] font-medium text-ink hover:bg-champagne"
-          >
-            <Icon name="edit" className="text-[18px]" />
-            Edit sequence
-          </Link>
-          <button
-            type="button"
-            onClick={() => setTestRunOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-rose-gold/40 bg-rose-gold/10 px-5 py-2 text-[13px] font-medium text-rose-gold-deep shadow-card transition-colors hover:bg-rose-gold/20"
-          >
-            <Icon name="science" className="text-[18px]" />
-            Run sequence
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddPeopleOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-rose-gold px-5 py-2 text-[13px] font-medium text-ivory shadow-card transition-opacity hover:opacity-95"
-          >
-            <Icon name="person_add" className="text-[18px]" />
-            Add people
-          </button>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="inline-flex items-center gap-2 rounded-full border border-outline-variant/30 bg-ivory px-4 py-2 text-[13px] font-medium text-ink hover:bg-champagne"
-          >
-            <Icon name="refresh" className="text-[18px]" />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => void tickRunner()}
-            disabled={tickingRunner}
-            className="inline-flex items-center gap-2 rounded-full border border-rose-gold/40 bg-rose-gold/10 px-4 py-2 text-[13px] font-medium text-rose-gold-deep transition-colors hover:bg-rose-gold/20 disabled:opacity-50"
-          >
-            <Icon name="bolt" className="text-[18px]" />
-            {tickingRunner ? "Running…" : "Run scheduler"}
-          </button>
-          {campaign.voice_asset_id ? (
-            <button
-              type="button"
-              onClick={() => void triggerSend()}
-              disabled={sending}
-              className="inline-flex items-center gap-2 rounded-full bg-rose-gold px-5 py-2 text-[13px] font-medium text-ivory shadow-card transition-opacity hover:opacity-95 disabled:opacity-50"
-            >
-              <Icon name="send" className="text-[18px]" />
-              {sending ? "Sending…" : "Send voicemail batch"}
-            </button>
-          ) : null}
-        </div>
-      </header>
-
-      {(() => {
-        const voiceReady = Boolean(
-          campaign.voice_asset_id && campaign.voice_assets?.approved !== false,
-        );
-        const peopleReady = counts.total > 0;
-        const consentReady = counts.eligible > 0;
-        const liveReady = campaign.provider !== "mock";
-        const items = [
-          {
-            ok: voiceReady,
-            label: "Approved voice linked",
-            hint: voiceReady
-              ? campaign.voice_assets?.title || "Voice attached"
-              : "Upload and approve a voice recording, then attach it here.",
-            href: "/dashboard/voice-scripts",
-          },
-          {
-            ok: peopleReady,
-            label: "People enrolled",
-            hint: peopleReady
-              ? `${counts.total} on this campaign`
-              : "Add contacts before sending.",
-          },
-          {
-            ok: consentReady,
-            label: "Consent-eligible recipients",
-            hint: consentReady
-              ? `${counts.eligible} ready to receive`
-              : "Record TCPA consent (date + source) on each contact.",
-            href: "/dashboard/contacts",
-          },
-          {
-            ok: liveReady,
-            label: "Live send provider",
-            hint: liveReady
-              ? `Sending via ${campaign.provider}`
-              : "Simulation mode - set VOICE_PROVIDER to slybroadcast/twilio for live.",
-          },
-          {
-            ok: liveReady ? Boolean(campaign.live_launched) : true,
-            label: "Launched for auto-send",
-            hint: !liveReady
-              ? "Not required in Simulation"
-              : campaign.live_launched
-                ? "Scheduler may deliver due LIVE steps"
-                : "Switch to Live, then click Launch campaign when ready",
-          },
-          {
-            ok: campaign.status !== "draft",
-            label: "Campaign activated",
-            hint:
-              campaign.status !== "draft"
-                ? `Status: ${campaign.status}`
-                : "Add people or run the sequence to leave draft and start scheduling.",
-          },
-        ];
-        const readyCount = items.filter((item) => item.ok).length;
-        return (
-          <LuxuryCard padding="lg">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-serif text-[22px] font-semibold text-ink">
-                  Live-send checklist
-                </h2>
-                <p className="mt-1 text-[13px] text-taupe">
-                  {readyCount}/{items.length} ready
-                  {campaign.script_id?.startsWith("template-cold-lead")
-                    ? " · inactive leads auto-enroll when you run the scheduler"
-                    : ""}
-                </p>
-              </div>
-            </div>
-            <ul className="grid gap-3 md:grid-cols-2">
-              {items.map((item) => (
-                <li
-                  key={item.label}
-                  className="flex items-start gap-3 rounded-xl border border-outline-variant/15 bg-champagne/30 px-4 py-3"
-                >
-                  <Icon
-                    name={item.ok ? "check_circle" : "radio_button_unchecked"}
-                    className={item.ok ? "text-emerald-muted" : "text-taupe"}
-                  />
-                  <div>
-                    <p className="text-[14px] font-medium text-ink">
-                      {item.label}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-taupe">{item.hint}</p>
-                    {!item.ok && item.href ? (
-                      <Link
-                        href={item.href}
-                        className="mt-1 inline-flex text-[12px] font-medium text-rose-gold-deep hover:underline"
-                      >
-                        Fix this
-                      </Link>
-                    ) : null}
+        {inlineEnabled && <div className="campaign-step-preview">
+          <p role="status">{journeyDraft.state} · Changes apply to the draft revision.</p>
+          {journeyDraft.error && <p role="alert">{journeyDraft.error}</p>}
+          {(journeyDraft.dirty || journeyDraft.error) && <button className="campaign-button" disabled={!journeyDraft.hydrated} onClick={() => void journeyDraft.save().catch(() => {})}>Retry draft save</button>}
+          {journeyDraft.recovery && <button className="campaign-button" onClick={journeyDraft.restoreLocal}>Restore unsaved draft edits</button>}
+        </div>}
+        {!!steps.length && (
+          <ol className="campaign-journey">
+            {steps.map(step => (
+              <li key={step.id}>
+                <details open={step.id === steps[0]?.id || undefined}>
+                  <summary>
+                    <span className="campaign-timing">
+                      {/^Day \d+$/i.test(timing(step)) ? <><small>Day</small><strong>{timing(step).slice(4).padStart(2, "0")}</strong></> : timing(step)}
+                    </span>
+                    <span className="campaign-channel" data-channel={step.type}><Icon name={STEP_ICONS[step.type] ?? "circle"} /></span>
+                    <span className="campaign-step-title"><strong>{step.title}</strong><small>{channelLabel(step)}{step.time_label ? ` · ${step.time_label}` : ""}</small></span>
+                    <Icon name="expand_more" className="campaign-chevron" />
+                  </summary>
+                  <div className="campaign-step-preview">
+                    <p className="campaign-step-copy">{(inlineEnabled && journeyDraft.hydrated ? inlineDraft.steps.find(item => item.id === step.id)?.description : step.description) || "No message content for this step."}</p>
+                    {step.type === "voicemail" && <p>{step.voice_asset_id || step.conditions?.voiceAssetId || campaign.voice_asset_id ? "Recording linked. Approval is checked before launch." : "Voicemail recording required."}</p>}
+                    {Array.isArray(step.conditions?.attachments) && step.conditions.attachments.length > 0 && (
+                      <ul aria-label="Attachments">
+                        {step.conditions.attachments.map((attachment, index) => (
+                          <li key={attachment.id || index}><Icon name="attach_file" /> {attachment.fileName}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {canEditInline ? (
+                      inlineStepId === step.id && inlineEnabled ? (
+                        !journeyDraft.hydrated ? <p role="status">{journeyDraft.error || "Loading your saved draft…"}</p> :
+                        inlineDraft.steps.some(item => item.id === step.id) ? (
+                          <EditCampaignStepModal
+                            inline
+                            open
+                            step={inlineDraft.steps.find(item => item.id === step.id) ?? null}
+                            onClose={() => setInlineStepId(null)}
+                            onSave={updated => setInlineDraft(previous => {
+                              const updatedSteps = previous.steps.map(item => item.id === updated.id ? updated : item);
+                              return { ...previous, steps: updatedSteps, durationDays: campaignDurationFromSteps(updatedSteps) };
+                            })}
+                          />
+                        ) : <p>This step is no longer in the saved draft. <Link href={editorHref}>Open the current draft</Link></p>
+                      ) : <button className="campaign-button" onClick={() => editTouchpoint(step.id)}>Edit Message</button>
+                    ) : <Link href={editorHref}>Open a separate draft revision</Link>}
                   </div>
-                </li>
-              ))}
-            </ul>
-          </LuxuryCard>
-        );
-      })()}
-
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-6">
-        {[
-          { label: "Recipients", value: counts.total, icon: "groups" },
-          {
-            label: "Eligible",
-            value: counts.eligible,
-            icon: "verified_user",
-            tone: "emerald",
-          },
-          {
-            label: "Blocked",
-            value: counts.blocked,
-            icon: "block",
-            tone: "error",
-          },
-          {
-            label: "Provider-confirmed sent",
-            value: counts.sent ?? "Unavailable",
-            icon: "check_circle",
-            tone: "emerald",
-          },
-          {
-            label: "Failed messages",
-            value: data.deliveryMetrics?.failed ?? "Unavailable",
-            icon: "error",
-            tone: "error",
-          },
-          {
-            label: "Delivery %",
-            value:
-              deliveryRate == null
-                ? "Unavailable"
-                : `${deliveryRate.toFixed(1)}%`,
-            icon: "trending_up",
-            tone: "rose",
-          },
-        ].map((stat) => (
-          <LuxuryCard key={stat.label} padding="sm" className="text-center">
-            <Icon
-              name={stat.icon}
-              className={cn(
-                "mx-auto text-[20px]",
-                stat.tone === "emerald" && "text-emerald-muted",
-                stat.tone === "error" && "text-error",
-                stat.tone === "rose" && "text-rose-gold-deep",
-                !stat.tone && "text-taupe",
-              )}
-            />
-            <p className="mt-2 font-serif text-[22px] font-semibold text-ink">
-              {stat.value}
-            </p>
-            <p className="text-[11px] uppercase tracking-wider text-taupe">
-              {stat.label}
-            </p>
-          </LuxuryCard>
-        ))}
+                </details>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
-
+    )}
+    {tab === "Audience" && <>
       <LuxuryCard padding="lg">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-serif text-[22px] font-semibold text-ink">
-              People on this campaign
+              Campaign audience
             </h2>
             <p className="mt-1 text-[13px] text-taupe">
               {counts.total === 0
-                ? "No one enrolled yet - add contacts to start outreach."
+                ? "Your next connection starts here. Add contacts when you are ready."
                 : `${counts.total} recipient${counts.total === 1 ? "" : "s"} enrolled`}
             </p>
           </div>
@@ -958,7 +802,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
               className="inline-flex items-center gap-2 rounded-full border border-rose-gold/40 bg-rose-gold/10 px-4 py-2 text-[13px] font-medium text-rose-gold-deep hover:bg-rose-gold/20"
             >
               <Icon name="person_add" className="text-[18px]" />
-              Add people
+              Add Contacts
             </button>
           </div>
         </div>
@@ -1039,7 +883,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-rose-gold px-5 py-2.5 text-[14px] font-medium text-ivory"
             >
               <Icon name="person_add" className="text-[18px]" />
-              Add people
+              Add Contacts
             </button>
           </div>
         ) : (
@@ -1116,11 +960,10 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
         )}
       </LuxuryCard>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <LuxuryCard padding="lg" className="lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-serif text-[22px] font-semibold text-ink">
-              Blocked recipient report
+              Contacts needing attention
             </h2>
             <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-taupe">
               {blockedReport.length}{" "}
@@ -1213,9 +1056,27 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
           )}
         </LuxuryCard>
 
+
+    </>}
+    {tab === "Performance" && <>
+      <section className="campaign-performance">
+        <h2>Delivery and engagement</h2>
+        {hasDeliveryEvidence ? (
+          <>
+            {deliveryRate != null && <p>{Number(deliveryRate.toFixed(1))}% delivered</p>}
+            <dl className="campaign-delivery-facts">
+              {deliveryFacts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}
+            </dl>
+            <p>Delivery is counted when the provider confirms it.</p>
+          </>
+        ) : <p>Verified delivery and replies will appear here as your campaign runs.</p>}
+        {campaign.provider !== "mock" && recentOptOuts.length > 0 && (
+          <p>{recentOptOuts.length} {recentOptOuts.length === 1 ? "opt-out" : "opt-outs"} in recent campaign activity. See the timeline for channels and dates.</p>
+        )}
+      </section>
         <LuxuryCard padding="lg">
           <h2 className="mb-4 font-serif text-[20px] font-semibold text-ink">
-            Step runs
+            Campaign activity
           </h2>
           <ul className="space-y-2 text-[13px]">
             {[
@@ -1254,9 +1115,8 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
           </ul>
           {scheduleInsight.dueNow > 0 ? (
             <p className="mt-3 text-[13px] text-emerald-muted">
-              {scheduleInsight.dueNow} step run
-              {scheduleInsight.dueNow === 1 ? "" : "s"} due now — use Run
-              scheduler or wait for cron.
+              {scheduleInsight.dueNow} scheduled activity
+              {scheduleInsight.dueNow === 1 ? "" : "s"} due now. Authorized activity is processed automatically.
             </p>
           ) : scheduleInsight.waiting > 0 && scheduleInsight.nextMs ? (
             <p className="mt-3 text-[13px] text-amber-950">
@@ -1269,97 +1129,103 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
                 : ""}
             </p>
           ) : null}
-          <p className="mt-4 text-[12px] text-taupe">
-            Press <span className="font-medium text-ink">Run scheduler</span> to
-            fire any due runs immediately. For an instant test, use{" "}
-            <span className="font-medium text-ink">Run sequence</span> (Live) —
-            it reschedules selected contacts to send now.
-          </p>
+
         </LuxuryCard>
-      </div>
-
-      <LuxuryCard padding="lg">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-[22px] font-semibold text-ink">
-            Sequence
-          </h2>
-          <Link
-            href={`/dashboard/campaigns?edit=${campaignId}#campaign-builder`}
-            className="text-[13px] font-medium text-rose-gold-deep hover:underline"
-          >
-            Edit SMS / email copy →
-          </Link>
-        </div>
-        {steps.length === 0 ? (
-          <p className="text-[13px] text-taupe">
-            No persisted steps. The builder will save steps when you activate or
-            save as template.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {steps.map((step) => (
-              <li
-                key={step.id}
-                className="rounded-xl border border-outline-variant/15 bg-ivory px-4 py-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-gold text-[13px] font-semibold text-ivory">
-                    {step.step_order}
-                  </span>
-                  <Icon
-                    name={STEP_ICONS[step.type] ?? "circle"}
-                    className="shrink-0 text-[20px] text-rose-gold-deep"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink">{step.title}</p>
-                    <p className="text-[12px] text-taupe">
-                      {step.day_label ?? `Δ ${step.delay_minutes} min`}
-                      {step.time_label ? ` · ${step.time_label}` : ""} ·{" "}
-                      {step.type.replace("_", " ")}
-                      {step.type === "voicemail"
-                        ? step.voice_asset_id || step.conditions?.voiceAssetId
-                          ? " · voice linked"
-                          : campaign.voice_asset_id &&
-                              step.step_order ===
-                                Math.min(
-                                  ...steps
-                                    .filter((s) => s.type === "voicemail")
-                                    .map((s) => s.step_order),
-                                )
-                            ? " · uses campaign default voice"
-                            : " · needs its own voice"
-                        : ""}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-cream px-2.5 py-0.5 text-[10px] uppercase tracking-wider text-taupe">
-                    {step.status}
-                  </span>
-                </div>
-                {step.description ? (
-                  <p className="mt-2 whitespace-pre-wrap rounded-lg bg-cream/60 px-3 py-2 text-[12px] leading-relaxed text-slate-text">
-                    {step.description.length > 280
-                      ? `${step.description.slice(0, 280)}…`
-                      : step.description}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </LuxuryCard>
-
       <LuxuryCard padding="lg">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-serif text-[22px] font-semibold text-ink">
             Engagement timeline
           </h2>
           <span className="rounded-full bg-emerald-muted/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-muted">
-            Live
+            Recorded activity
           </span>
         </div>
         <EngagementTimeline campaignId={campaignId} showScore={false} />
       </LuxuryCard>
 
+
+    </>}
+    {tab === "Settings" && (
+      <section className="campaign-settings">
+        <h2>Campaign settings</h2>
+        <p>Your saved schedule uses your workspace time zone and quiet hours. Submitted messages cannot be recalled.</p>
+        <p>Current delivery mode: {campaign.provider === "mock" ? "Simulation" : "Live"}</p>
+        <div className="campaign-studio-actions">
+          {campaign.provider === "mock" ? (
+            <button disabled={modeSaving} onClick={() => void setCampaignMode("live")}>Switch to Live</button>
+          ) : (
+            <button disabled={modeSaving} onClick={() => void setCampaignMode("mock")}>Use Simulation</button>
+          )}
+          <button onClick={() => void refresh()}>Refresh</button>
+        </div>
+        <p><Link href={editorHref}>Edit sequence</Link> · <Link href="/dashboard/settings">Workspace preferences</Link></p>
+        <details>
+          <summary>Manual campaign operations</summary>
+          <div className="campaign-studio-actions mt-2">
+            <button onClick={() => setTestRunOpen(true)}>Run sequence</button>
+            <button disabled={tickingRunner} onClick={() => void tickRunner()}>{tickingRunner ? "Running…" : "Run scheduler"}</button>
+            {campaign.voice_asset_id && (
+              <button disabled={sending} onClick={() => void triggerSend()}>{sending ? "Sending…" : "Send voicemail batch"}</button>
+            )}
+          </div>
+        </details>
+      </section>
+    )}
+    </section>
+    </div>
+    <aside className="campaign-support" aria-label="Campaign context">
+      <section className="campaign-status">
+        <div className="campaign-status-heading"><h2>Campaign Status</h2><span>{statusLabel}</span></div>
+        <ul>
+          {readiness.map(row => (
+            <li key={row.label}>
+              <Icon name={row.ready ? "check_circle" : "radio_button_unchecked"} />
+              <div><strong>{row.label}</strong><small>{row.detail}</small></div>
+            </li>
+          ))}
+        </ul>
+        <button className="campaign-button" onClick={() => setTab("Settings")}>Review setup <Icon name="arrow_forward" /></button>
+      </section>
+      <figure className="campaign-editorial">
+        <div><Image src={collection.editorial} alt="" fill sizes="(max-width: 900px) 100vw, 320px" /></div>
+        <figcaption>{collection.statement}</figcaption>
+      </figure>
+    </aside>
+    </div>
+    <dialog className="campaign-preview-dialog" ref={journeyDialog} aria-labelledby="campaign-preview-title">
+      <div className="campaign-section-heading">
+        <h2 id="campaign-preview-title">Preview Journey</h2>
+        <form method="dialog"><button className="campaign-button" aria-label="Close journey preview"><Icon name="close" /></button></form>
+      </div>
+      <p>{steps.length} steps · {duration === 1 ? "Same day" : `Through day ${duration}`}</p>
+      <p>{readiness[3].detail}. Personalization fields appear as saved.</p>
+      <button className="campaign-button" onClick={() => { journeyDialog.current?.close(); setPersonalizedOpen(true); }}>Preview for a contact</button>
+      <ol>
+        {steps.map(step => (
+          <li key={step.id}>
+            <strong>{timing(step)} · {channelLabel(step)}{step.time_label ? ` · ${step.time_label}` : ""}</strong>
+            <h3>{step.title}</h3>
+            <p className="campaign-step-copy">{step.description || "No message content for this step."}</p>
+          </li>
+        ))}
+      </ol>
+    </dialog>
+    {personalizedOpen && <PersonalizedPreviewModal
+      open
+      onClose={() => setPersonalizedOpen(false)}
+      useSelectedBrandKit
+      steps={steps.map(step => ({
+        id: step.id,
+        order: step.step_order,
+        type: step.type,
+        title: step.title,
+        description: step.description ?? "",
+        dayLabel: timing(step),
+        timeLabel: step.time_label ?? "",
+        delayMinutes: step.delay_minutes,
+        status: "draft",
+      }))}
+    />}
       <AddCampaignPeopleModal
         open={addPeopleOpen}
         onClose={() => setAddPeopleOpen(false)}
@@ -1371,6 +1237,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
           void refresh();
         }}
       />
+
       <TestCampaignRunModal
         open={testRunOpen}
         onClose={() => setTestRunOpen(false)}
@@ -1382,11 +1249,12 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
           void refresh();
         }}
       />
-    </div>
-  );
+  </div>;
+
 }
 
 function humanizeIssue(issue: string): string {
+  if (/ALLOW_LIVE|VOICE_PROVIDER|TWILIO_|RESEND_|SLYBROADCAST_|Vercel|API[_ ]KEY/i.test(issue)) return "Messaging setup needs attention from MyARI support.";
   return issue
     .replace(/_/g, " ")
     .replace(/^(.)/, (c) => c.toUpperCase())

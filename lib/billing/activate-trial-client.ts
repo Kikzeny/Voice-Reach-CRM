@@ -11,24 +11,26 @@ export async function activatePendingTrialIfNeeded(): Promise<boolean> {
   const pending = readPendingPlan();
   if (!pending) return false;
 
-  const res = await fetch("/api/billing/start-trial", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      planId: pending,
-      billingPeriod: readPendingBillingPeriod(),
-    }),
-  });
+  const billingPeriod = readPendingBillingPeriod();
+  let data: { planId?: string; planPrice?: number; trialing?: boolean };
+  try {
+    const res = await fetch("/api/billing/start-trial", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planId: pending, billingPeriod }),
+    });
+    if (!res.ok) return false;
+    data = await res.json();
+  } catch {
+    // The server may have accepted the request. Never retry automatically here.
+    return false;
+  }
+  if (!data?.planId || !planById(data.planId)) return false;
 
-  if (!res.ok) return false;
-
-  const data = (await res.json()) as {
-    planId?: string;
-    planPrice?: number;
-    trialing?: boolean;
-  };
-
-  clearPendingPlan();
+  // A later choice in this browser must survive an earlier response.
+  if (readPendingPlan() === pending && readPendingBillingPeriod() === billingPeriod) {
+    clearPendingPlan();
+  }
 
   if (data.planId && data.trialing) {
     handleTrialClaimSuccess({

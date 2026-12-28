@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const article = RESOURCE_ARTICLES[slug as ResourceArticleSlug];
   if (!article) return {};
-  return pageMetadata({ title: article.title, description: article.description, path: article.path });
+  const metadata = pageMetadata({ title: article.title, description: article.description, path: article.path });
+  return { ...metadata, openGraph: { ...metadata.openGraph, type: "article", publishedTime: article.publishedAt, locale: article.lang === "es" ? "es_US" : "en_US" } };
 }
 
 export default async function ResourceArticleRoute({ params }: PageProps) {

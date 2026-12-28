@@ -1,7 +1,10 @@
 "use client";
+import { Fragment } from "react";
+import { GrowthNavigationEntry } from "@/components/growth/access";
 import { ConciergeEntry } from "@/components/concierge/entry";
 
 import { useUpgradePlan } from "@/components/billing/upgrade-plan-provider";
+import { WorkspaceBusinessLogo } from "@/components/branding/workspace-brand-provider";
 import { AriLogo } from "@/components/brand/ari-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -20,7 +23,7 @@ export function DashboardSidebar({
   onMobileClose,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
-  const { openUpgrade, billing } = useUpgradePlan();
+  const { openUpgrade, billing, internalAccess } = useUpgradePlan();
 
   return (
     <>
@@ -62,25 +65,34 @@ export function DashboardSidebar({
           </button>
         </div>
 
+        <WorkspaceBusinessLogo />
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
           {dashboardNav.map((item) => {
             const active = isActiveNav(pathname, item.href);
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onMobileClose}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "dashboard-nav-item flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] transition-colors duration-150",
-                  active
-                    ? "dashboard-nav-active font-medium text-ivory"
-                    : "text-taupe hover:bg-ivory/60 hover:text-ink",
+              <Fragment key={item.href}>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onMobileClose}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "dashboard-nav-item flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] transition-colors duration-150",
+                    active
+                      ? "dashboard-nav-active font-medium text-ivory"
+                      : "text-taupe hover:bg-ivory/60 hover:text-ink",
+                  )}
+                >
+                  <Icon name={item.icon} className="text-[20px] opacity-90" />
+                  <span>{item.label}</span>
+                </Link>
+                {item.href === "/dashboard" && (
+                  <GrowthNavigationEntry
+                    pathname={pathname}
+                    onClose={onMobileClose}
+                  />
                 )}
-              >
-                <Icon name={item.icon} className="text-[20px] opacity-90" />
-                <span>{item.label}</span>
-              </Link>
+              </Fragment>
             );
           })}
         </nav>
@@ -92,13 +104,13 @@ export function DashboardSidebar({
           </div>
           <p className="dashboard-upgrade-heading">Your next chapter</p>
           <p className="text-center text-[11px] leading-snug text-taupe">
-            {billing.subscriptionStatus === "active"
+            {internalAccess ? "Internal · permanent complimentary access" : billing.subscriptionStatus === "active"
               ? `${billing.planName} · $${billing.billedAmount ?? billing.monthlyPrice}/${billing.billingPeriod === "yearly" ? "yr" : "mo"}`
               : billing.subscriptionStatus === "trialing"
                 ? `${billing.planName} · free trial`
                 : "No active plan"}
           </p>
-          <button
+          {internalAccess ? <Link href="/dashboard/settings/internal-access" className="block text-center text-sm underline">Usage & spending</Link> : <button
             type="button"
             onClick={() => {
               openUpgrade();
@@ -108,7 +120,7 @@ export function DashboardSidebar({
           >
             <Icon name="workspace_premium" className="text-[18px]" />
             Upgrade plan
-          </button>
+          </button>}
         </div>
       </aside>
     </>

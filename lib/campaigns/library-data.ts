@@ -1,5 +1,6 @@
 /** Read-only campaign presentation. No engine or enrollment mutations. */
 export type LibraryCampaign = {
+  editorKind?: "newsletter";
   id: string;
   name: string;
   status: string;

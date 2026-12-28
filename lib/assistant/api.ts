@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { apiError, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { AssistantFailure } from "./store";
@@ -39,4 +40,7 @@ export function assistantHandler(
 
 export const billingAiHandler = (
   fn: (request: Request, owner: string) => Promise<Response>,
-) => assistantHandler(fn, false);
+) => assistantHandler(async(request,owner)=>{
+  if(await hasInternalAccess(owner))throw new AssistantFailure("Permanent internal access requires no paid AI subscription. No billing change was made.",409);
+  return fn(request,owner);
+}, false);

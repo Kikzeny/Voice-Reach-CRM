@@ -1,3 +1,4 @@
+import { internalProviderFetch, withInternalAi } from "@/lib/billing/internal/execution";
 import { z } from "zod";
 import { zonedParts } from "@/lib/calendar/time";
 import { parseJsonFromLlm } from "@/lib/ai/parse-output";
@@ -57,12 +58,12 @@ export async function generateBriefing(
   );
   if (process.env.ANTHROPIC_API_KEY?.trim() && claimed && ids.length) {
     try {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
+      const response = await withInternalAi(owner, `briefing:${now.toISOString().slice(0,10)}`, () => internalProviderFetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         signal: AbortSignal.timeout(12000),
         headers: {
           "content-type": "application/json",
-          "x-api-key": process.env.ANTHROPIC_API_KEY.trim(),
+          "x-api-key": process.env.ANTHROPIC_API_KEY!.trim(),
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
@@ -83,7 +84,7 @@ export async function generateBriefing(
             },
           ],
         }),
-      });
+      }));
       if (!response.ok) throw Error();
       const json = await response.json();
       const text = json.content?.find(

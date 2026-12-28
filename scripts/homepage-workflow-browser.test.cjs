@@ -56,6 +56,37 @@ const AxeBuilder = require("@axe-core/playwright").default;
       assert.equal(await page.locator(".features-contact-capture img").count(),1);
       assert.deepEqual(errors,[]);
       results.push({width,height,featureCards:9,allLinksFunctional:true,featureSectionHeight:Math.round(featureBox.height),horizontalOverflow:false,accessibilityViolations:0,keyboardNavigation:"PASS",reducedMotion:"PASS",featuresPagePreserved:true});
+      if (width === 390 || width === 1440) {
+        for (const [slug, plan] of [
+          ["real-estate-closing-goals", "growth"],
+          ["real-estate-lead-conversion-calculator", "growth"],
+          ["open-house-follow-up", "growth"],
+          ["real-estate-campaign-calendar", "growth"],
+          ["real-estate-crm-cost-calculator", "starter"],
+          ["small-team-real-estate-crm", "pro"],
+          ["new-agent-crm", "starter"],
+          ["solo-real-estate-crm", "starter"],
+          ["real-estate-newsletter", "growth"],
+        ]) {
+          const path = "/resources/" + slug;
+          const response = await page.goto(base + path + "?qa=1", {waitUntil:"networkidle"});
+          assert.equal(response.status(), 200, path);
+          assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute("href")).pathname, path);
+          assert.ok(await page.locator('a[href="/sign-up?plan=' + plan + '"]').count(), path);
+          if (slug === "real-estate-closing-goals") {
+            await page.getByLabel("Agreed commission (%)").fill("3");
+            await page.getByText(/15 more closings/).waitFor({timeout:5000});
+          }
+          if (slug === "open-house-follow-up") {
+            await page.getByLabel("Open house date").fill("2026-12-29");
+            await page.getByText("Jan 5, 2027").waitFor({timeout:5000});
+            await page.getByLabel("Check for duplicate records").check();
+            await page.getByText(/Open house checklist · 1/).waitFor({timeout:5000});
+          }
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path + " overflow at " + width);
+        }
+        assert.deepEqual(errors, []);
+      }
       await context.close();
     }
     fs.writeFileSync(out+"/browser-results.json",JSON.stringify(results,null,2));

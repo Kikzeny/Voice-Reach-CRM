@@ -136,6 +136,18 @@ test("invalid signatures and account mismatches cannot create routing holds", ()
     assert.equal(f.tables.audit_logs.length, 0);
     assert.equal(f.ingested.length, 0);
   }));
+test("signed provider STOP metadata suppresses a dedicated recipient even with a localized body; START never becomes consent", () =>
+  env(async () => {
+    const f = setup(), route = f.load("app/api/webhooks/twilio/sms/route");
+    assert.equal((await route.POST(request({...sms, Body:"Baja", OptOutType:"STOP"}))).status,200);
+    assert.equal(f.ingested[0].p_classification,"Opt-out");
+    assert.equal((await route.POST(request({...sms, MessageSid:"SMqaStart",Body:"START",OptOutType:"START"}))).status,200);
+    assert.notEqual(f.ingested[1].p_classification,"Opt-out");
+    assert.equal(f.tables.consent_records.length,0);
+    assert.equal(f.payloads.length,0);
+    assert.equal((await route.POST(request({...sms, OptOutType:"STOP"},"sms",true))).status,403);
+    assert.equal(f.ingested.length,2);
+  }));
 test("dedicated number routing uses only receiver-owned contacts despite cross-account duplicate phones", () =>
   env(async () => {
     const f = setup();

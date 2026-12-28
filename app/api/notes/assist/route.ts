@@ -1,7 +1,8 @@
 import { meterExisting } from "@/lib/billing/ai/endpoint";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
-import { AI_ACTIONS, assistNote } from "@/lib/notes/ai";
+import { AI_ACTIONS } from "@/lib/notes/ai";
+import { assistNote } from "@/lib/notes/ai-server";
 import { ownedNote } from "@/lib/notes/server";
 import { z } from "zod";
 const Schema = z.object({

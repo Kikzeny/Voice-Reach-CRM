@@ -1,4 +1,6 @@
+import { WORKFLOW_GUIDES, type GuideSlug } from "./workflow-guides";
 export type ResourceArticleSlug =
+  | GuideSlug
   | "ultimate-real-estate-lead-follow-up-guide"
   | "how-many-times-follow-up-real-estate-lead"
   | "10-lead-follow-up-texts-that-start-conversations"
@@ -25,6 +27,8 @@ export type ResourceArticle = {
   publishedAt: string;
   updatedAt?: string;
   author?: string;
+  lang?: "es" | "en";
+  faq?: Array<{ q: string; a: string }>;
   editorialNote?: string;
   readTimeMinutes: number;
   category: string;
@@ -69,6 +73,7 @@ const PRODUCT_LINKS = {
 } as const;
 
 export const RESOURCE_ARTICLES: Record<ResourceArticleSlug, ResourceArticle> = {
+  ...WORKFLOW_GUIDES,
   "ultimate-real-estate-lead-follow-up-guide": {
     slug: "ultimate-real-estate-lead-follow-up-guide",
     path: "/resources/ultimate-real-estate-lead-follow-up-guide",

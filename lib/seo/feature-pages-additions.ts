@@ -74,7 +74,7 @@ export const ADDITIONAL_FEATURE_PAGES = {
     ],
     highlights: [
       { title: "Per-step scripts", body: "Different voicemail copy for day 1 vs. day 7." },
-      { title: "AI drafts", body: "Claude helps write SMS, email, and voice copy." },
+      { title: "AI drafts", body: "Review and edit suggested copy where AI is enabled." },
       { title: "Approval gate", body: "No accidental sends with unreviewed audio." },
       { title: "Campaign linking", body: "Connect approved audio directly to sequences." },
     ],
@@ -87,11 +87,13 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Real Estate Campaign Builder & Automation Sequences",
     description:
-      "Build multi-step real estate campaigns in MyARI - SMS, email, and ringless voicemail sequences with day-by-day previews and assign leads in one click.",
+      "Build a real estate follow-up sequence in MyARI Campaign Studio. Set a goal, write email steps, save a draft and review timing before enrollment.",
     h1: "Thoughtful Outreach, On Autopilot",
     eyebrow: "Campaign builder",
     intro:
       "Design follow-up once: day 0 text, day 1 email, day 3 voicemail, day 7 check-in. MyARI's campaign builder shows each step, previews RVM days, and assigns contacts when you're ready to launch.",
+    availability:
+      "In Campaign Studio, set an internal goal, write a day-one recap and add a day-three check-in. Save a draft before enrolling anyone. Live channels require separate setup and permissions.",
     sections: [
       {
         h2: "Visual sequences, real channels",
@@ -287,11 +289,13 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Agent tools",
     title: "AI Assistant for Real Estate Follow-Up Copy",
     description:
-      "Draft SMS, email, and voice scripts with MyARI's AI Assistant - powered by Claude to help agents write follow-up faster.",
+      "Use MyARI’s AI assistant to prepare follow-up drafts in eligible workspaces. Review the contact, facts and tone before using a suggestion.",
     h1: "AI Assist for Scripts, Emails & Texts",
     eyebrow: "AI Assistant",
     intro:
       "Writer's block kills follow-up speed. MyARI's built-in AI Assistant helps draft SMS, email, and voice scripts you can edit and drop into campaigns - so you launch outreach faster without sounding generic.",
+    availability:
+      "In an enabled workspace, use MyARI’s AI assistant to prepare a draft for review. Check names, property details and permissions yourself. Availability depends on plan and workspace settings.",
     sections: [
       {
         h2: "Draft copy in seconds",
@@ -301,7 +305,7 @@ export const ADDITIONAL_FEATURE_PAGES = {
         bullets: [
           "Email, SMS, and script generation",
           "Edit before anything goes live",
-          "Works with Voice Studio for audio generation",
+          "Check the draft against your contact notes",
           "Available from the dashboard AI sidebar",
         ],
       },
@@ -315,7 +319,7 @@ export const ADDITIONAL_FEATURE_PAGES = {
     highlights: [
       { title: "Multi-channel drafts", body: "SMS, email, and voicemail scripts." },
       { title: "Fast iteration", body: "Tweak tone and details in seconds." },
-      { title: "Campaign-ready", body: "Move drafts straight into sequences." },
+      { title: "Campaign-ready", body: "Review wording before adding it to a sequence." },
       { title: "Always editable", body: "Nothing sends without your sign-off." },
     ],
     relatedProductHref: "/features/campaign-builder",

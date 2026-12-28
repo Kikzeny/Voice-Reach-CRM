@@ -21,7 +21,7 @@ export function VoiceScriptsStudioPage() {
 function VoiceScriptsSession() {
   const {user}=useUser();
   const storageKey=`myari:voice-mode:${user?.id}`;
-  useEffect(()=>{try{if(localStorage.getItem(storageKey)==="studio")setMode("studio");}catch{/* Mode memory is optional. */}},[storageKey]);
+  useEffect(()=>{try{if(new URLSearchParams(window.location.search).get("new")==="1" || localStorage.getItem(storageKey)==="studio")setMode("studio");}catch{/* Mode memory is optional. */}},[storageKey]);
   const rememberMode=(value:PageMode)=>{try{localStorage.setItem(storageKey,value);}catch{/* The editor has its own recovery. */}setMode(value);};
   const [editingAsset, setEditingAsset] = useState<VoiceAsset | undefined>();
   const [mode, setMode] = useState<PageMode>("library");

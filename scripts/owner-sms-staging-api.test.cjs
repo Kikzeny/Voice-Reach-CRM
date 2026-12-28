@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),{prepared}=require('./owner-sms-service.test.cjs');
+(async()=>{
+ let checks=0;const ok=v=>{assert(v);checks++;};
+ const f=await prepared(),route=f.load('app/api/owner/sms-consent/staging/route');f.actor(f.owner);
+ const body={action:'service',receiptId:f.receipt,contactId:f.input.contactId,purpose:'appointment_reminder',contextId:f.input.contextId};
+ const post=(value,origin='https://staging.example.test',type='application/json')=>route.POST(new Request('https://staging.example.test/api/owner/sms-consent/staging',{method:'POST',headers:{origin,'content-type':type},body:JSON.stringify(value)}));
+ let response=await post(body);ok(response.status===200);let data=await response.json();ok(data.data.status==='simulated_accepted'&&!data.data.sendingAuthorized);ok((await (await post(body)).json()).data.status==='duplicate');
+ f.actor(null);ok((await post(body)).status===401);f.actor('foreign');ok((await post(body)).status===403);f.actor(f.owner);
+ ok((await post(body,'https://foreign.invalid')).status===403);ok((await post(body,undefined,'text/plain')).status===415);
+ ok((await post({...body,ownerId:'foreign'})).status===400);ok((await post({...body,body:'property promotion'})).status===400);ok((await post({...body,purpose:'marketing'})).status===400);
+ process.env.VERCEL_ENV='production';ok((await post(body)).status===503);process.env.VERCEL_ENV='preview';
+ process.env.ALLOW_LIVE_OUTBOUND='true';ok((await post(body)).status===503);process.env.ALLOW_LIVE_OUTBOUND='false';
+ const c=await prepared(undefined,false);c.actor(c.owner);const confirmRoute=c.load('app/api/owner/sms-consent/staging/route'),proof=c.request();
+ const event=Object.fromEntries(new URLSearchParams(await proof.text()));
+ const confirmation={action:'confirmation',receiptId:c.receipt,contactId:c.input.contactId,event,signature:proof.headers.get('x-twilio-signature')};
+ const confirm=value=>confirmRoute.POST(new Request('https://staging.example.test/api/owner/sms-consent/staging',{method:'POST',headers:{origin:'https://staging.example.test','content-type':'application/json'},body:JSON.stringify(value)}));
+ ok((await confirm({...confirmation,signature:'invalid'})).status===409);
+ response=await confirm(confirmation);ok(response.status===200);data=await response.json();ok(data.data.status==='simulated_accepted'&&!data.data.enrollmentActivated&&!data.data.sendingAuthorized);
+ ok((await (await confirm(confirmation)).json()).data.status==='duplicate');ok(f.payloads.length===0&&c.payloads.length===0);
+ console.log(JSON.stringify({result:'PASS',checks,scope:'Actual authenticated staging HTTP route, real service/confirmation modules, synthetic identities/provider proof/database; no outbound calls.'}));
+})().catch(e=>{console.error(e);process.exitCode=1});

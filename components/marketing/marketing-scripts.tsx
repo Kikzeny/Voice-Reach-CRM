@@ -1,9 +1,27 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import Script from "next/script";
+import { useEffect, useState } from "react";
+import { isMarketingQaSession } from "@/lib/marketing/qa";
 
 const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim();
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
 
 export function MarketingScripts() {
+  const pathname = usePathname();
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    setEnabled(!isMarketingQaSession());
+  }, [pathname]);
+  if (
+    !enabled ||
+    pathname?.startsWith("/sms-consent/kikrealty") ||
+    pathname?.startsWith("/sms-consent/myari") ||
+    pathname?.startsWith("/resources/2027-realtor-accelerator/preferences") ||
+    pathname?.startsWith("/dashboard")
+  )
+    return null;
   return (
     <>
       {META_PIXEL_ID ? (
@@ -22,16 +40,7 @@ export function MarketingScripts() {
               fbq('track', 'PageView');
             `}
           </Script>
-          <noscript>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              height="1"
-              width="1"
-              style={{ display: "none" }}
-              src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-              alt=""
-            />
-          </noscript>
+
         </>
       ) : null}
 
@@ -54,3 +63,4 @@ export function MarketingScripts() {
     </>
   );
 }
+

@@ -1,0 +1,60 @@
+const assert=require('node:assert/strict'),{createHmac}=require('node:crypto');
+const {fixture}=require('./campaign-audit/harness.cjs');
+async function setup(scopes={service:true,marketing:false},review=true){
+ Object.assign(process.env,{VERCEL_ENV:'preview',OWNER_SMS_CONFIRMATION_MODE:'synthetic',ALLOW_LIVE_OUTBOUND:'false',NEXT_PUBLIC_SUPABASE_URL:'https://jojgdfpmaxvbhobjrsbm.supabase.co',APP_BASE_URL:'https://staging.example.test'});
+ const f=fixture(),db=f.stubs['@/lib/supabaseAdmin'].supabaseAdmin;
+ const original=db.from.bind(db);let time=Date.now()-10000;
+ db.from=table=>{const q=original(table),insert=q.insert;q.contains=(c,obj)=>{for(const[k,v]of Object.entries(obj))q.eq(`${c}->>${k}`,String(v));return q;};q.insert=value=>insert.call(q,{...value,created_at:new Date(time++).toISOString()});return q;};
+ const store=f.load('lib/messaging/owner-sms/store'),program=f.load('lib/messaging/owner-sms/program'),owner=store.OWNER_SMS_OWNER_ID;
+ const receipt=f.id(900),phone='+14075550101',account='AC'+'a'.repeat(32),sender='+17602497947';
+ f.tables.contacts=[{id:f.id(901),owner_id:owner,phone,dnc:false,opt_out_requested:false}];
+ const assignment={id:f.id(902),owner_id:owner,business_id:f.id(903),account_sid:account,from_number:sender,messaging_service_sid:'MG'+'b'.repeat(32),brand_sid:'BN'+'c'.repeat(32),campaign_sid:'QE'+'d'.repeat(32),phone_sid:'PN'+'e'.repeat(32),registration_status:'approved',verification_source:'twilio_api',provider_evidence_reference:'SYNTHETIC ONLY',verified_at:new Date().toISOString(),number_associated:true,messaging_enabled:false};
+ f.tables.isv_sending_businesses=[{id:assignment.business_id,owner_id:owner,legal_name:program.OWNER_SMS.legalName,verified_at:new Date().toISOString()}];
+ f.tables.isv_sms_suppressions=[];f.tables.communication_suppressions=[];
+ f.settings.workspace.quietHoursStart='00:00';f.settings.workspace.quietHoursEnd='00:00';
+ f.stubs['@/lib/messaging/isv/service']={assignmentForOwner:async id=>id===owner?assignment:null,resolveCredential:async()=> 'synthetic-token'};
+ await store.recordSubmission({requestId:receipt,phone,...scopes,version:program.OWNER_SMS.version});
+ if(review)await store.reviewSubmission(owner,{receiptId:receipt,verified:true,method:'written_confirmation',reference:'SYNTHETIC reviewed evidence only',scopes,operationId:f.id(904)});
+ const engine=f.load('lib/messaging/owner-sms/confirmation-staging');
+ const request=(changes={},bad=false)=>{const fields={AccountSid:account,MessageSid:'SM'+'f'.repeat(32),From:phone,To:sender,Body:`JOIN ${receipt}`,...changes},url=process.env.APP_BASE_URL+'/api/webhooks/twilio/sms';const sig=createHmac('sha1','synthetic-token').update(url+Object.keys(fields).sort().map(k=>k+fields[k]).join('')).digest('base64');return new Request(url,{method:'POST',headers:{'x-twilio-signature':bad?'invalid':sig},body:new URLSearchParams(fields)});};
+ const run=(changes={},options={})=>engine.simulateOwnerConfirmation({ownerId:owner,receiptId:receipt,contactId:f.id(901),request:request(changes),...options});
+ return {...f,store,engine,owner,receipt,phone,assignment,request,run};
+}
+module.exports={setup};
+if(require.main===module)(async()=>{
+ let checks=0;const ok=v=>{assert(v);checks++;};const deny=async(fn,pattern)=>{await assert.rejects(fn,pattern);checks++;};
+ for(const scopes of [{service:true,marketing:false},{service:false,marketing:true},{service:true,marketing:true}]){
+  const f=await setup(scopes);const before=JSON.stringify(f.tables.audit_logs);const r=await f.run();
+  ok(r.status==='simulated_accepted'&&!r.sendingAuthorized&&!r.enrollmentActivated);
+  ok(r.body.includes('KIKZENY CARTAGENA LLC')&&r.body.includes('Message frequency varies')&&r.body.includes('Message and data rates may apply')&&r.body.includes('STOP')&&r.body.includes('HELP'));
+  ok(r.body.includes('marketing messages')===scopes.marketing);ok((await f.run()).status==='duplicate');
+  ok(JSON.stringify(f.tables.audit_logs.filter(x=>!x.action.includes('SIMULATION')))===before);
+  if(!scopes.marketing)ok(!!await f.store.ownerSmsConsentIssue(f.owner,f.phone));
+  ok(f.payloads.length===0);
+ }
+ const pending=await setup(undefined,false);await deny(()=>pending.run(),/reviewed_matching_consent_required/);
+ const f=await setup();await deny(()=>f.run({From:'+14075550102'}),/reviewed_matching_consent_required/);
+ await deny(()=>f.run({To:'+17602497948'}),/sender_mismatch/);
+ await deny(()=>f.run({}, {request:f.request({},true)}),/invalid_signature/);
+ await deny(()=>f.run({Body:'START',OptOutType:'START'}),/not_a_confirmation_request/);
+ await deny(()=>f.run({OptOutType:'STOP'}),/not_a_confirmation_request/);
+ await deny(()=>f.run({}, {ownerId:'foreign'}),/invalid_confirmation_context/);
+ f.tables.contacts[0].dnc=true;await deny(()=>f.run(),/contact_not_eligible/);f.tables.contacts[0].dnc=false;
+ f.tables.communication_suppressions.push({owner_id:f.owner,phone:f.phone,channel:'sms'});await deny(()=>f.run(),/suppressed_or_unavailable/);f.tables.communication_suppressions=[];
+ f.tables.isv_sms_suppressions.push({owner_id:f.owner,business_id:f.assignment.business_id,phone:f.phone});await deny(()=>f.run(),/suppressed_or_unavailable/);f.tables.isv_sms_suppressions=[];
+ f.settings.workspace.quietHoursStart='bad';await deny(()=>f.run(),/quiet_hours_no_enrollment/);f.settings.workspace.quietHoursStart='00:00';
+ f.assignment.registration_status='rejected';await deny(()=>f.run(),/provider_not_ready/);f.assignment.registration_status='approved';
+ process.env.VERCEL_ENV='production';await deny(()=>f.run(),/confirmation_sandbox_disabled/);process.env.VERCEL_ENV='preview';
+ process.env.ALLOW_LIVE_OUTBOUND='true';await deny(()=>f.run(),/confirmation_sandbox_disabled/);process.env.ALLOW_LIVE_OUTBOUND='false';
+ const uncertain=await setup();ok((await uncertain.run({}, {outcome:'unknown'})).status==='simulated_unknown');ok((await uncertain.run()).status==='duplicate');
+ const failed=await setup();ok((await failed.run({}, {outcome:'rejected'})).status==='simulated_rejected');ok((await failed.run()).status==='duplicate');
+ const expired=await setup();expired.tables.audit_logs.find(x=>x.action==='OWNER_SMS_CONSENT_REVIEWED').created_at=new Date(Date.now()-90000000).toISOString();await deny(()=>expired.run(),/confirmation_invitation_expired/);
+ const quota=await setup();quota.stubs['@/lib/billing/plan-limits'].assertCanSendChannel=async()=>({ok:false});await deny(()=>quota.run(),/subscription_or_usage_hold/);
+ const daily=await setup();await daily.run();const next=daily.id(905);const program=daily.load('lib/messaging/owner-sms/program');
+ await daily.store.recordSubmission({requestId:next,phone:daily.phone,service:true,marketing:false,version:program.OWNER_SMS.version});
+ await daily.store.reviewSubmission(daily.owner,{receiptId:next,verified:true,method:'written_confirmation',reference:'SYNTHETIC second request',scopes:{service:true,marketing:false},operationId:daily.id(906)});
+ await deny(()=>daily.run({Body:`JOIN ${next}`},{receiptId:next}),/daily_confirmation_limit/);
+ const concurrent=await setup();const results=await Promise.all([concurrent.run(),concurrent.run()]);ok(results.filter(r=>r.status==='simulated_accepted').length===1&&results.filter(r=>r.status==='duplicate').length===1);
+ const held=await setup();await held.load('lib/communications/safety').quarantineInbound({From:held.phone,To:held.assignment.from_number,MessageSid:'SMsynthetic',AccountSid:held.assignment.account_sid,Body:'STOP'},'sms','Synthetic hold');await deny(()=>held.run(),/shared_number_hold/);
+ console.log(JSON.stringify({result:'PASS',checks,scope:'Actual staging-only confirmation code, real consent/review code, synthetic signature/provider readiness/database. No provider requests or enrollment/consent promotion.'}));
+})().catch(e=>{console.error(e);process.exitCode=1});

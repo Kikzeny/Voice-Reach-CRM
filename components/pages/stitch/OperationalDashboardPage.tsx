@@ -1,4 +1,7 @@
 "use client";
+import { DashboardBusinessStudio, DashboardClosingSignature } from "@/components/crm/dashboard-business-studio";
+import { GrowthDashboardCard } from "@/components/growth/workspace";
+import { CONTACT_PIPELINE_HREF } from "@/lib/contacts/pipeline";
 import { DashboardBriefing } from "@/components/crm/dashboard-briefing";
 
 import { useUser } from "@clerk/nextjs";
@@ -187,7 +190,7 @@ function OwnerDashboard() {
                 ? "/dashboard/contacts?segment=all"
                 : kpi.id === "campaigns-sent"
                   ? "/dashboard/analytics?range=all"
-                  : "/dashboard/contacts?segment=active-lead"
+                  : CONTACT_PIPELINE_HREF
             }
             className="dashboard-opportunity-link dashboard-kpi-link"
             title={
@@ -197,7 +200,7 @@ function OwnerDashboard() {
             }
             aria-label={
               kpi.id === "opportunities"
-                ? "Opportunities — view Contacts"
+                ? "Opportunities — open Pipeline"
                 : `${kpi.label} — view ${kpi.id === "campaigns-sent" ? "all-time analytics" : "Contacts"}`
             }
           >
@@ -206,6 +209,7 @@ function OwnerDashboard() {
         ))}
       </div>
 
+      <GrowthDashboardCard />
       <div className="dashboard-active-campaigns">
         <Link href="/dashboard/campaigns?status=active">
           Active Campaigns:{" "}
@@ -221,6 +225,7 @@ function OwnerDashboard() {
         <div className="dashboard-work-column">
           <DashboardBriefing />
           <DashboardRecentCampaignsTable />
+          <DashboardBusinessStudio />
         </div>
         <div className="dashboard-insights-column">
           <div className="dashboard-pulse-column">
@@ -231,6 +236,7 @@ function OwnerDashboard() {
           </div>
         </div>
       </div>
+      <DashboardClosingSignature />
     </div>
   );
 }

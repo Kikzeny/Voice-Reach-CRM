@@ -89,7 +89,7 @@ export function PricingDetails() {
           {error && <p role="alert">{error}</p>}
           {result && (
             <div role="status" className="approved-recommendation">
-              <h3>{result.plan.name} may be your best fit</h3>
+              <h3>{result.plan.contactSales ? "Contact us about your requirements" : `${result.plan.name} may be your best fit`}</h3>
               <p>{result.explanation}</p>
               <Link
                 onClick={() => {
@@ -117,7 +117,7 @@ export function PricingDetails() {
         <summary>
           <span>
             <h2>Find the right fit for your business.</h2>
-            <p>Compare verified limits, capabilities and support.</p>
+            <p>Compare plan limits, capabilities and support.</p>
           </span>
           <span aria-hidden="true">＋</span>
         </summary>
@@ -138,7 +138,7 @@ export function PricingDetails() {
                     Email: ent.email,
                     "AI features":
                       "AI drafting depends on provider configuration and account usage limits; no unlimited allowance is promised.",
-                    "Team access": `${plan.usersIncluded} ${plan.usersIncluded === 1 ? "user" : "users"} included`,
+                    "Team access": plan.contactSales ? "Shared workspace access is in development." : "One signed-in user per workspace today.",
                     Analytics:
                       ent.scoring ??
                       "Recorded campaign activity and available delivery results; metrics depend on provider evidence.",
@@ -178,11 +178,19 @@ export function PricingDetails() {
           [
             "What are the messaging limits?",
             "Starter uses pay-as-you-go SMS and ringless voicemail. Growth and Pro include monthly allowances shown in the comparison. Free trials have separate safety caps: " +
-              `${FOUNDING_100.trialUsageCaps.sms} SMS, ${FOUNDING_100.trialUsageCaps.rvm} ringless voicemails and ${FOUNDING_100.trialUsageCaps.email} emails.`,
+              `${FOUNDING_100.trialUsageCaps.sms} SMS, ${FOUNDING_100.trialUsageCaps.rvm} ringless voicemails and ${FOUNDING_100.trialUsageCaps.email} emails. Sending requires a configured provider, plan access, and consent.`,
           ],
           [
             "Can teams use MyARI?",
-            `Pro includes up to ${PLAN_OPTIONS.find((p) => p.id === "pro")!.usersIncluded} users. Team includes ${PLAN_OPTIONS.find((p) => p.id === "team")!.usersIncluded} users with custom volume and shared workflows; contact us to discuss your requirements.`,
+            "Self-service plans currently support one signed-in user per workspace. Shared access, invitations and role permissions are in development. Contact us to discuss your requirements.",
+          ],
+          [
+            "Which automation workflows are available?",
+            "Growth and Pro support reviewed multi-step campaigns when sending providers are configured. Pipeline-stage and milestone triggers are in development.",
+          ],
+          [
+            "How does Dotloop connect?",
+            "Connect and open Dotloop from Settings when authorized. Viewing Dotloop transaction statuses inside MyARI is in development. Manage transactions and documents in Dotloop.",
           ],
           [
             "What happens if I exceed my plan limits?",

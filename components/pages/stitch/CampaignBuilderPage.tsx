@@ -1,16 +1,18 @@
 "use client";
+import { campaignReadiness } from "@/lib/campaigns/readiness";
+import { newsletterCampaign } from "@/lib/marketing/editorial/newsletter";
 import { draftFingerprint } from "@/lib/campaigns/draft-fingerprint";
 import { useAuth } from "@clerk/nextjs";
 import { useCampaignDraft } from "@/lib/hooks/use-campaign-draft";
 import { PREMIUM_CAMPAIGN_DRAFTS } from "@/lib/campaigns/premium-drafts";
 
+import { WorkspaceBusinessLogo } from "@/components/branding/workspace-brand-provider";
 import { PersonalizedPreviewModal } from "@/components/campaigns/personalized-preview-modal";
 import { AddCampaignStepModal } from "@/components/crm/add-campaign-step-modal";
 import { ChangeStepVoiceModal } from "@/components/crm/change-step-voice-modal";
 import { EditCampaignStepModal } from "@/components/crm/edit-campaign-step-modal";
 import { ActivateCampaignModal } from "@/components/crm/activate-campaign-modal";
-import { CampaignEditorStrip } from "@/components/crm/campaign-editor-strip";
-import { CampaignFlow } from "@/components/crm/campaign-flow-step";
+import "@/components/campaigns/campaign-studio.css";
 import { LuxuryCard } from "@/components/crm/luxury-card";
 import { Icon } from "@/components/ui/icon";
 import { AppToast } from "@/components/ui/app-toast";
@@ -46,11 +48,15 @@ type Toast = { message: string; tone: "success" | "error" };
 const inputClass =
   "w-full rounded-xl border border-outline-variant/20 bg-ivory/80 px-4 py-2 text-ink outline-none transition-colors focus:border-rose-gold/50";
 
-export function CampaignBuilderPage() {
+export function CampaignBuilderPage({ newsletterMode = false }: { newsletterMode?: boolean }) {
+  const editorHref = newsletterMode ? "/dashboard/newsletters?editor=1#campaign-builder" : "/dashboard/campaigns?editor=1#campaign-builder";
   const searchParams = useSearchParams();
   const router = useRouter();
   const editId = searchParams.get("edit");
 
+  const [wizard, setWizard] = useState<number | null>(() => searchParams.get("new") === "1" && !newsletterMode && !editId ? 0 : null);
+  const [wizardAudience, setWizardAudience] = useState<ActivateCampaignOptions | null>(null);
+  const [audiencePicker, setAudiencePicker] = useState(false);
   const [campaign, setCampaign] = useState<CampaignDefinition>(() =>
     createBlankCampaign(),
   );
@@ -69,6 +75,8 @@ export function CampaignBuilderPage() {
   >("editing");
   const [addStepOpen, setAddStepOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [editorialPreview, setEditorialPreview] = useState(false);
+  const [editorialWidth, setEditorialWidth] = useState<"desktop" | "mobile">("desktop");
   const [editingStep, setEditingStep] = useState<CampaignStep | null>(null);
   const [activateOpen, setActivateOpen] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -94,13 +102,15 @@ export function CampaignBuilderPage() {
     setBaseReady(!editId);
     setEditingStep(null);
     setActivateOpen(false);
+    setAudiencePicker(false);
+    setWizardAudience(null);
     setBoundOwner(userId);
   }, [userId, boundOwner, editId]);
   const recoveryOwner = useRef<string | null>(null);
   useEffect(() => {
     if (!userId || recoveryOwner.current === userId) return;
     recoveryOwner.current = userId;
-    if (editId || searchParams.get("new") || searchParams.get("premium"))
+    if (editId || searchParams.get("new") || searchParams.get("premium") || searchParams.get("newsletter"))
       return;
     try {
       const pending = localStorage.getItem(
@@ -170,9 +180,9 @@ export function CampaignBuilderPage() {
     setActivationKey(crypto.randomUUID());
     setCampaign(createBlankCampaign());
     setDbCampaignId(null);
-    router.replace("/dashboard/campaigns#campaign-builder", { scroll: false });
+    router.replace(editorHref, { scroll: false });
     setCampaignStatus("editing");
-  }, [router]);
+  }, [router, editorHref]);
 
   const loadSampleTemplate = useCallback(
     (templateKey = "cold-lead-reengage") => {
@@ -190,7 +200,7 @@ export function CampaignBuilderPage() {
       if (!next) return;
       setCampaign(next);
       setDbCampaignId(null);
-      router.replace("/dashboard/campaigns#campaign-builder", {
+      router.replace(editorHref, {
         scroll: false,
       });
       setCampaignStatus("editing");
@@ -198,10 +208,25 @@ export function CampaignBuilderPage() {
         `“${next.name}” template loaded - edit steps, then save or activate.`,
       );
     },
-    [router],
+    [router, editorHref],
   );
 
   useEffect(() => {
+    const newsletterId = searchParams.get("newsletter");
+    if (newsletterId && !editId) {
+      const next = newsletterCampaign(newsletterId, () => crypto.randomUUID());
+      if (!next) { showToast("That newsletter template is unavailable.", "error"); return; }
+      if (draftDirtyRef.current && !window.confirm("Replace unsaved edits with this newsletter? A local recovery copy is retained.")) return;
+      setNewDraftId(crypto.randomUUID());
+      setActivationKey(crypto.randomUUID());
+      setBaseReady(true);
+      setCampaign(next);
+      setDbCampaignId(null);
+      setCampaignStatus("editing");
+      router.replace(editorHref, { scroll: false });
+      showToast("Newsletter draft ready. Review sender details and recipients before activation.");
+      return;
+    }
     const premium = searchParams.get("premium");
     const draft = premium
       ? PREMIUM_CAMPAIGN_DRAFTS.find((d) => d.revisionKey === premium)
@@ -214,14 +239,14 @@ export function CampaignBuilderPage() {
       });
       setDbCampaignId(null);
       setCampaignStatus("editing");
-      router.replace("/dashboard/campaigns#campaign-builder", {
+      router.replace(editorHref, {
         scroll: false,
       });
       return;
     }
     if (searchParams.get("new") === "1") {
       resetToNewCampaign();
-      router.replace("/dashboard/campaigns#campaign-builder", {
+      router.replace(editorHref, {
         scroll: false,
       });
       return;
@@ -313,7 +338,7 @@ export function CampaignBuilderPage() {
     return () => {
       cancelled = true;
     };
-  }, [editId, resetToNewCampaign, router, searchParams, userId]);
+  }, [editId, resetToNewCampaign, router, searchParams, userId, editorHref]);
 
   const handleAddStep = useCallback(
     (step: CampaignStep) => {
@@ -362,10 +387,21 @@ export function CampaignBuilderPage() {
         };
       });
       if (campaignStatus === "queued") setCampaignStatus("editing");
-      showToast("Step updated - click Save as template to keep it");
+      showToast("Step updated. Select Save Draft to keep your changes.");
     },
     [campaignStatus],
   );
+
+  const moveDraftStep = (id: string, offset: -1 | 1) => {
+    setCampaign(previous => {
+      const index = previous.steps.findIndex(step => step.id === id);
+      const target = index + offset;
+      if (index < 0 || target < 0 || target >= previous.steps.length) return previous;
+      const steps = [...previous.steps];
+      [steps[index], steps[target]] = [steps[target], steps[index]];
+      return { ...previous, steps: reorderSteps(steps) };
+    });
+  };
 
   const scrollToSequence = () => {
     document
@@ -374,6 +410,10 @@ export function CampaignBuilderPage() {
   };
 
   const handleSaveTemplate = async () => {
+    if (editingStep) {
+      showToast("Apply or cancel the open message edit before saving the draft.", "error");
+      return;
+    }
     setSavingTemplate(true);
     try {
       await draft.save();
@@ -429,6 +469,14 @@ export function CampaignBuilderPage() {
     }
   };
 
+  const review = wizard === 3
+    ? campaignReadiness(campaign.steps, null, voiceAssets.filter(asset => asset.approved).map(asset => asset.id))
+    : null;
+  const missingMessage = campaign.steps.some(step =>
+    (step.type === "email" || step.type === "sms" || step.type === "voicemail") && !step.description.trim(),
+  );
+  const reviewBlocked = missingMessage || review?.status === "Blocked";
+
   const statusBadge =
     campaignStatus === "queued"
       ? { label: "Queued", className: "bg-sage-light text-emerald-muted" }
@@ -464,11 +512,7 @@ export function CampaignBuilderPage() {
   if (!userId || boundOwner !== userId)
     return <p role="status">Sign in to your campaign workspace.</p>;
 
-  return (
-    <div className={cn(DASHBOARD_PAGE_BODY, "space-y-8")}>
-      {toast ? <AppToast message={toast.message} tone={toast.tone} /> : null}
-
-      <section
+  const draftStatusPanel = (<section
         className="rounded-2xl border border-outline-variant/30 bg-ivory p-4"
         aria-label="Draft persistence"
       >
@@ -534,7 +578,37 @@ export function CampaignBuilderPage() {
             </button>
           </div>
         ) : null}
-      </section>
+      </section>);
+  if (newsletterMode) {
+    const emailStep = campaign.steps.length === 1 && campaign.steps[0].type === "email" ? campaign.steps[0] : null;
+    const updateEmail = (patch: Partial<CampaignStep>) => setCampaign(previous => ({...previous,steps:previous.steps.map((step,index)=> index===0 ? {...step,...patch} : step)}));
+    return <div className="newsletter-editor">
+      {toast && <AppToast message={toast.message} tone={toast.tone} />}
+      {draftStatusPanel}
+      {!emailStep ? <p role="status">This draft contains a full campaign sequence. <Link href={`/dashboard/campaigns?edit=${dbCampaignId ?? newDraftId}#campaign-builder`}>Continue in Campaign Builder</Link> to preserve and edit every step.</p> : <fieldset disabled={activating} className="newsletter-editor-fields">
+        <div className="newsletter-editor-toolbar"><label>Newsletter name<input aria-label="Newsletter name" value={campaign.name} onChange={e=>setCampaign(previous=>({...previous,name:e.target.value}))}/></label><button className="newsletter-primary" disabled={savingTemplate} onClick={()=>void handleSaveTemplate()}>{savingTemplate ? "Saving…" : "Save Draft"}</button><button onClick={()=>setEditorialPreview(value=>!value)}>{editorialPreview ? "Back to editing" : "Preview newsletter"}</button><button onClick={()=>setPreviewOpen(true)}>Check personalized message</button></div>
+        {editorialPreview ? <div>
+          <div className="newsletter-actions" role="group" aria-label="Newsletter preview width">
+            <button type="button" aria-pressed={editorialWidth === "desktop"} onClick={() => setEditorialWidth("desktop")}>Desktop</button>
+            <button type="button" aria-pressed={editorialWidth === "mobile"} onClick={() => setEditorialWidth("mobile")}>Mobile</button>
+          </div>
+          <article className="newsletter-editor-preview" data-width={editorialWidth}>
+            <WorkspaceBusinessLogo/><h2>{emailStep.title}</h2><p className="newsletter-editor-copy">{emailStep.description}</p>
+            <small>Preview using your saved Brand Kit. Outgoing emails use plain text.</small>
+          </article>
+        </div> : <><label>Subject line<input aria-label="Subject line" value={emailStep.title} onChange={e=>updateEmail({title:e.target.value})}/></label><label>Newsletter content<textarea aria-label="Newsletter content" value={emailStep.description} onChange={e=>updateEmail({description:e.target.value})}/></label><p>Your professional merge fields use your saved sender settings. <Link href="/dashboard/settings">Review professional information &amp; Brand Kit</Link>. Check the personalized message before choosing an audience.</p></>}
+        {liveCampaignHref && <Link className="newsletter-continue" href={liveCampaignHref}>Continue to campaign review →</Link>}
+        <p>Saved as a draft only. No audience is selected, campaign launched or email sent.</p>
+      </fieldset>}
+      {previewOpen && <PersonalizedPreviewModal open onClose={()=>setPreviewOpen(false)} steps={campaign.steps}/>}
+    </div>;
+  }
+
+  return (
+    <div className={cn(DASHBOARD_PAGE_BODY, "space-y-8")}>
+      {toast ? <AppToast message={toast.message} tone={toast.tone} /> : null}
+
+      {draftStatusPanel}
       <fieldset
         disabled={!draft.hydrated || activating}
         className="min-w-0 space-y-8 border-0 p-0"
@@ -547,6 +621,19 @@ export function CampaignBuilderPage() {
         >
           Preview personalized messages
         </button>
+        {wizard !== null && (
+          <section className="campaign-creation-guide" aria-label="Creation progress">
+            <ol>{["Details", "Audience", "Sequence", "Review"].map((label, index) =>
+              <li key={label} aria-current={wizard === index ? "step" : undefined}>{index + 1}. {label}</li>
+            )}</ol>
+            <div className="cl-studio-entry">
+              {wizard > 0 && <button type="button" className="cl-button" disabled={Boolean(editingStep)} onClick={() => setWizard(wizard - 1)}>Back</button>}
+              <button type="button" className="cl-button" onClick={() => void handleSaveTemplate()} disabled={savingTemplate || Boolean(editingStep)}>Save Draft</button>
+              {wizard < 3 && <button type="button" className="cl-button cl-primary" disabled={Boolean(editingStep) || (wizard === 0 ? !campaign.name.trim() : wizard === 2 && campaign.steps.length === 0)} onClick={() => setWizard(wizard + 1)}>Continue</button>}
+            </div>
+          </section>
+        )}
+        {(wizard === null || wizard === 0) &&
         <header className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
@@ -609,19 +696,17 @@ export function CampaignBuilderPage() {
                 <Icon name="add" className="text-[18px]" />
                 New campaign
               </button>
-              {PRODUCT_CAMPAIGN_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.templateKey}
-                  type="button"
-                  onClick={() => loadSampleTemplate(tpl.templateKey)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/30 px-4 py-1.5 text-[13px] font-medium text-taupe hover:bg-champagne"
-                >
-                  <Icon name="content_copy" className="text-[18px]" />
-                  {tpl.featured
-                    ? "Load: Cold lead re-engage"
-                    : `Load: ${tpl.name}`}
-                </button>
-              ))}
+              <details className="rounded-lg border border-outline-variant/20 px-3 py-2">
+                <summary className="cursor-pointer text-[13px] font-medium text-ink">Use a template</summary>
+                <div className="mt-2 grid gap-1">
+                  {PRODUCT_CAMPAIGN_TEMPLATES.map(template => (
+                    <button key={template.templateKey} type="button" className="cl-button justify-start"
+                      onClick={() => loadSampleTemplate(template.templateKey)}>
+                      {template.name}
+                    </button>
+                  ))}
+                </div>
+              </details>
             </div>
 
             <div className="mt-4 flex flex-wrap items-end gap-4">
@@ -648,7 +733,7 @@ export function CampaignBuilderPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-start gap-4">
+          {wizard === null && <div className="flex flex-wrap items-start gap-4">
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <button
                 type="button"
@@ -674,12 +759,12 @@ export function CampaignBuilderPage() {
                   loadingCampaign ||
                   !draft.hydrated
                 }
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-rose-gold px-6 py-2.5 text-[14px] font-medium text-ivory shadow-card transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#173d2b] px-6 py-2.5 text-[14px] font-medium text-white shadow-card transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 <Icon name="rocket_launch" className="text-[18px]" />
                 {campaignStatus === "queued"
                   ? "Campaign queued"
-                  : "Activate campaign"}
+                  : "Review & activate"}
               </button>
               {liveCampaignHref ? (
                 <Link
@@ -691,35 +776,45 @@ export function CampaignBuilderPage() {
                 </Link>
               ) : null}
             </div>
-          </div>
-        </header>
+          </div>}
+        </header>}
+        {wizard === 1 && (
+          <section className="campaign-creation-guide">
+            <h2>Audience</h2>
+            <p>{wizardAudience?.enrollAllEligible ? "All eligible contacts" : wizardAudience?.category ? `Eligible contacts in ${wizardAudience.category}` : wizardAudience?.contactIds?.length ? `${wizardAudience.contactIds.length} selected contacts` : "Choose contacts now or save your draft and decide later."}</p>
+            <button type="button" className="cl-button" onClick={() => setAudiencePicker(true)}>Choose audience</button>
+          </section>
+        )}
+        {wizard === 3 && (
+          <section className="campaign-creation-guide">
+            <h2>Review campaign</h2><p>{campaign.name}</p>
+            <p>{campaign.steps.length} touchpoints · {durationDays} days · {[...new Set(campaign.steps.map(step => step.type.replaceAll("_", " ")))].join(", ")}</p>
+            <p>{wizardAudience?.enrollAllEligible ? "All eligible contacts" : wizardAudience?.category ? `Eligible contacts in ${wizardAudience.category}` : wizardAudience?.contactIds?.length ? `${wizardAudience.contactIds.length} selected contacts` : "Choose an audience before activation."}</p>
+            <h3 className="campaign-review-heading">Readiness checklist</h3>
+            {missingMessage && <p role="status">Add message copy to each outreach touchpoint before activating.</p>}
+            <ul className="campaign-review-list">
+              {review?.checks.map((check, index) => (
+                <li key={`${check.label}-${index}`} data-status={check.status}>
+                  <div><strong>{check.label}</strong><span>{check.status}</span></div>
+                  <p>{check.action}</p>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="cl-button" onClick={() => setPreviewOpen(true)}>Preview personalized messages</button>
+            <button type="button" className="cl-button cl-primary" onClick={() => setActivateOpen(true)} disabled={!campaign.steps.length || activating || campaignStatus === "queued" || reviewBlocked}>Review &amp; activate</button>
+          </section>
+        )}
+        {(wizard === null || wizard === 2) &&
 
-        <section id="automation-sequence">
+
+        <section id="automation-sequence" className="campaign-builder-journey">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-serif text-[22px] font-semibold text-ink">
-                Automation sequence
+                The relationship journey
               </h2>
               <p className="text-[14px] text-slate-text">
-                Add steps you want to send. Use merge fields like{" "}
-                <code className="rounded bg-champagne/80 px-1.5 py-0.5 text-[12px]">
-                  {"{{first_name}}"}
-                </code>
-                ,{" "}
-                <code className="rounded bg-champagne/80 px-1.5 py-0.5 text-[12px]">
-                  {"{{property_address}}"}
-                </code>
-                ,{" "}
-                <code className="rounded bg-champagne/80 px-1.5 py-0.5 text-[12px]">
-                  {"{{area}}"}
-                </code>
-                ,{" "}
-                <code className="rounded bg-champagne/80 px-1.5 py-0.5 text-[12px]">
-                  {"{{agent_name}}"}
-                </code>{" "}
-                - they autofill from the contact and your Settings. Don&apos;t
-                leave raw comps like [Comp1Price] in the copy unless you paste
-                real numbers first.
+                {campaign.steps.length} {campaign.steps.length === 1 ? "touchpoint" : "touchpoints"} · {durationDays} {durationDays === 1 ? "day" : "days"}
               </p>
             </div>
             <button
@@ -744,15 +839,39 @@ export function CampaignBuilderPage() {
               </p>
             </div>
           ) : (
-            <CampaignFlow
-              steps={campaign.steps}
-              editable
-              onRemoveStep={handleRemoveStep}
-              onEditStep={(step) => setEditingStep(step)}
-              onChangeStepVoice={(step) => setVoiceStep(step)}
-            />
+            <ol className="campaign-journey">
+              {displayedSteps.map((step, index) => (
+                <li key={step.id}>
+                  <details>
+                    <summary>
+                      <span className="campaign-timing">{step.dayLabel}</span>
+                      <span className="campaign-step-title"><strong>{step.title}</strong><small>{step.type === "sms" ? "SMS" : step.type.replaceAll("_", " ")} · {step.timeLabel}</small></span>
+                      <Icon name="expand_more" />
+                    </summary>
+                    <div className="campaign-step-preview">
+                      {editingStep?.id === step.id ? (
+                        <EditCampaignStepModal inline open step={editingStep}
+                          onClose={() => setEditingStep(null)} onSave={handleUpdateStep} />
+                      ) : (
+                        <>
+                          <p className="campaign-step-copy">{step.description}</p>
+                          <div className="campaign-studio-actions">
+                            <button type="button" disabled={Boolean(editingStep)} onClick={() => setEditingStep(step)}>Edit message</button>
+                            {step.type === "voicemail" && <button type="button" onClick={() => setVoiceStep(step)}>{step.voiceAssetId ? "Change recording" : "Assign recording"}</button>}
+                            <button type="button" onClick={() => handleAddStep({ ...step, id: crypto.randomUUID(), status: "draft" })}>Duplicate</button>
+                            <button type="button" disabled={index === 0} onClick={() => moveDraftStep(step.id, -1)}>Move earlier in list</button>
+                            <button type="button" disabled={index === displayedSteps.length - 1} onClick={() => moveDraftStep(step.id, 1)}>Move later in list</button>
+                            <button type="button" onClick={() => { if (window.confirm(`Remove “${step.title}” from this draft?`)) handleRemoveStep(step.id); }}>Remove</button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ol>
           )}
-        </section>
+        </section>}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <LuxuryCard padding="lg" className="lg:col-span-1">
@@ -762,29 +881,37 @@ export function CampaignBuilderPage() {
                 Campaign goals
               </h3>
             </div>
-            {campaign.goals.length > 0 ? (
-              <ul className="space-y-3">
-                {campaign.goals.map((goal) => (
-                  <li
-                    key={goal}
-                    className="flex items-start gap-2 text-[14px] text-slate-text"
-                  >
-                    <Icon
-                      name="check_circle"
-                      className="mt-0.5 shrink-0 text-emerald-muted"
-                    />
-                    {goal}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-[14px] text-taupe">
-                Optional - add goals in a future update.
-              </p>
-            )}
+            <p className="mb-3 text-sm text-slate-text">What should this campaign accomplish? Goals stay in your draft and are never sent as message copy.</p>
+            <ol className="space-y-3">
+              {campaign.goals.map((goal, index) => (
+                <li key={index} className="flex min-w-0 items-start gap-2">
+                  <textarea
+                    aria-label={`Campaign goal ${index + 1}`}
+                    className={cn(inputClass, "min-w-0 flex-1")}
+                    placeholder="Book a first consultation"
+                    rows={2}
+                    maxLength={2000}
+                    value={goal}
+                    onChange={event => {
+                      const value = event.currentTarget.value;
+                      setCampaign(prev => ({ ...prev, goals: prev.goals.map((g, i) => i === index ? value : g) }));
+                    }}
+                  />
+                  <button type="button" className="p-2 text-sm underline"
+                    aria-label={`Remove goal ${index + 1}`}
+                    onClick={() => setCampaign(prev => ({ ...prev, goals: prev.goals.filter((_, i) => i !== index) }))}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="cl-button mt-3"
+              disabled={campaign.goals.length >= 100 || campaign.goals.some(g => !g.trim())}
+              onClick={() => setCampaign(prev => ({ ...prev, goals: [...prev.goals, ""] }))}>
+              Add goal
+            </button>
           </LuxuryCard>
 
-          <CampaignEditorStrip />
         </div>
 
         {previewOpen ? (
@@ -804,28 +931,6 @@ export function CampaignBuilderPage() {
           }}
         />
 
-        <EditCampaignStepModal
-          open={Boolean(editingStep)}
-          step={editingStep}
-          onClose={() => setEditingStep(null)}
-          onSave={handleUpdateStep}
-          onDraftChange={(updated) =>
-            setCampaign((previous) => {
-              const steps = previous.steps.map((step) =>
-                step.id === updated.id
-                  ? { ...updated, order: step.order }
-                  : step,
-              );
-              return {
-                ...previous,
-                steps,
-                durationDays: campaignDurationFromSteps(steps),
-              };
-            })
-          }
-          draftStatus={draft.state}
-          draftError={draft.error}
-        />
       </fieldset>
       <ActivateCampaignModal
         open={activateOpen}
@@ -833,9 +938,19 @@ export function CampaignBuilderPage() {
         campaign={campaign}
         durationDays={durationDays}
         onConfirm={handleActivate}
+        initialAudience={wizardAudience}
         loading={activating}
       />
 
+      <ActivateCampaignModal
+        open={audiencePicker}
+        onClose={() => setAudiencePicker(false)}
+        campaign={campaign}
+        durationDays={durationDays}
+        selectionOnly
+        initialAudience={wizardAudience}
+        onConfirm={selection => { setWizardAudience(selection); setAudiencePicker(false); }}
+      />
       <ChangeStepVoiceModal
         open={Boolean(voiceStep)}
         step={voiceStep}

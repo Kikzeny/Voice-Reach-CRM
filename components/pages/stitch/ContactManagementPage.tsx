@@ -5,6 +5,8 @@ import { notifyContactsChanged } from "@/lib/contacts/change-events";
 import { contactMetricCounts } from "@/lib/contacts/metrics";
 import { contactLastActivity, contactConsentStatus as consentStatus, filterWorkspaceContacts, sortWorkspaceContacts, readWorkspaceState, type ContactSort } from "@/lib/contacts/workspace";
 import Link from "next/link";
+import { CustomizablePipeline } from "@/components/crm/pipeline/customizable-pipeline";
+import { ContactPipeline } from "@/components/crm/contact-pipeline";
 import { useUser } from "@clerk/nextjs";
 import { CompliancePanel } from "@/components/crm/compliance-panel";
 import { ComplianceBadge } from "@/components/crm/compliance-badge";
@@ -48,8 +50,10 @@ function contactFilterPill(active: boolean, variant: "category" | "stage" | "sor
   );
 }
 
-export function ContactManagementPage() {
+export function ContactManagementPage({customizablePipeline=false}:{customizablePipeline?:boolean}={}) {
   const { user } = useUser();
+  const pipelineParams = useSearchParams();
+  if(customizablePipeline && pipelineParams.get("view")==="pipeline") return <main className="pipeline-page mx-auto w-full p-4 md:p-6"><CustomizablePipeline key={user?.id??"signed-out"} query={pipelineParams.toString()} /></main>;
   return <ContactManagementWorkspace key={user?.id ?? "signed-out"} ownerId={user?.id} />;
 }
 
@@ -58,6 +62,7 @@ function ContactManagementWorkspace({ ownerId }: { ownerId?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const state = readWorkspaceState(searchParams);
+  const pipeline = searchParams.get("view") === "pipeline";
   const { segment, category, sort, search: viewQuery, q: headerQuery, source: sourceFilter, activity: activityFilter, type: typeFilter, compliance: complianceFilter } = state;
   const updateFilter = (key: string, value: string, replace = false) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -265,9 +270,9 @@ function ContactManagementWorkspace({ ownerId }: { ownerId?: string }) {
 
   const openMetric = (stage: ContactSegment) => {
     setActivePulseLane(null); setSelected({});
-    router.push(`/dashboard/contacts${stage === "all" ? "" : `?segment=${stage}`}`, { scroll: false });
+    router.push(`/dashboard/contacts?${pipeline ? "view=pipeline&" : ""}segment=${stage}`, { scroll: false });
   };
-  const clearAll = () => { setActivePulseLane(null); setSelected({}); router.push("/dashboard/contacts", { scroll: false }); };
+  const clearAll = () => { setActivePulseLane(null); setSelected({}); router.push(pipeline ? "/dashboard/contacts?view=pipeline&segment=all" : "/dashboard/contacts", { scroll: false }); };
   const filterLabels: Record<string, string> = {category:"Category", type:"Type", segment:"Stage", source:"Source", compliance:"Compliance", activity:"Last Activity", search:"Search", q:"Top-bar search"};
 
   return (
@@ -329,6 +334,7 @@ function ContactManagementWorkspace({ ownerId }: { ownerId?: string }) {
             type: state.type, source: state.source, compliance: state.compliance, activity: state.activity, sort: state.sort },
           selectedIds, ...(pulseFilterIds ? {viewIds:[...pulseFilterIds]} : {})
         }} />
+      <div role="group" aria-label="Contacts view" className="flex gap-2 py-3">{(["list", "pipeline"] as const).map(view=><button key={view} type="button" aria-pressed={pipeline === (view === "pipeline")} onClick={()=>updateFilter("view", view)} className={cn("rounded-full px-5 py-2 text-sm font-semibold", pipeline === (view === "pipeline") ? "bg-rose-gold-deep text-white" : "border border-outline-variant/30 bg-white text-ink")}>{view === "list" ? "List" : "Pipeline"}</button>)}</div>
       <div className="contacts-kpi-grid">
         {[
           { id: "total", segment: "all" as const, label: "Total Contacts", value: total, icon: "group" },
@@ -459,6 +465,7 @@ function ContactManagementWorkspace({ ownerId }: { ownerId?: string }) {
         </div>
       ) : null}
 
+      {pipeline ? <ContactPipeline key={`${ownerId}:${pageParams.toString().replace(/page=\d+/, "")}`} query={pageParams.toString()} segment={segment} /> : <>
       <div className="contacts-data-layout">
       <LuxuryCard padding="none" className="contacts-table-card overflow-hidden">
         {loading ? (
@@ -611,6 +618,7 @@ function ContactManagementWorkspace({ ownerId }: { ownerId?: string }) {
       </nav> : null}
       <p role="status" className="contacts-view-count">{loading ? "Loading contact totals…" : error ? "Totals unavailable" : `Showing ${matching ? (page - 1) * pageSize + 1 : 0}–${Math.min(page * pageSize, matching)} of ${matching} matching contacts · ${total} workspace contacts`}</p>
       {meta ? <p className="contacts-consent-summary">Consent validated: {loading ? "…" : validated} of {rows.length} loaded contacts · Blocked / DNC: {dncCount}</p> : null}
+      </>}
       </div>
       <details className="contacts-pulse-disclosure"><summary>Relationship Pulse <span>Signals, follow-ups, and existing outreach tools</span></summary>
       <RelationshipPulseSection

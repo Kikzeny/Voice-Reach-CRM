@@ -11,9 +11,9 @@
     "smoke": "node scripts/smoke-test.mjs",
     "test:contacts-metrics": "node --import tsx scripts/contacts-metrics.test.ts",
     "test:security": "node scripts/verify-audit-fixes.mjs",
-    "test:unit": "node --import tsx scripts/verify-unit.ts && npm run test:contacts-metrics && npm run test:contacts-workspace && npm run test:property-finder && npm run test:campaign-library && npm run test:campaign-audit && npm run test:delivery && npm run test:calendar && npm run test:notes && npm run test:financing && npm run test:tasks && npm run test:studio-audit && npm run test:settings-audit && npm run test:dashboard && npm run test:communications && npm run test:public-marketing && node scripts/pricing-billing.test.cjs && npm run test:campaign-premium && npm run test:assistant && npm run test:ai-pricing && npm run test:assistant-messaging && npm run test:concierge && npm run test:contacts-export && npm run test:contact-allowance && npm run test:campaign-reliability && npm run test:dotloop",
+    "test:unit": "node --import tsx scripts/verify-unit.ts && npm run test:contacts-metrics && npm run test:contacts-workspace && npm run test:property-finder && npm run test:campaign-library && npm run test:campaign-audit && npm run test:delivery && npm run test:calendar && npm run test:notes && npm run test:financing && npm run test:tasks && npm run test:studio-audit && npm run test:settings-audit && npm run test:dashboard && npm run test:communications && npm run test:public-marketing && node scripts/pricing-billing.test.cjs && npm run test:campaign-premium && npm run test:assistant && npm run test:ai-pricing && npm run test:assistant-messaging && npm run test:concierge && npm run test:contacts-export && npm run test:contact-allowance && npm run test:campaign-reliability && npm run test:owner-sms && npm run test:managed-messaging && npm run test:isv && npm run test:growth && npm run test:workspace-branding && node scripts/pipeline-customization.test.cjs && npm run test:newsletter-studio && npm run test:internal-accounts && npm run test:dotloop",
     "test:regressions": "node --import tsx scripts/verify-regressions.ts",
-    "test:contacts-workspace": "node --import tsx scripts/contacts-workspace.test.ts && node scripts/contacts-routes.test.cjs",
+    "test:contacts-workspace": "node --import tsx scripts/contacts-workspace.test.ts && node scripts/contacts-routes.test.cjs && node scripts/contacts-pipeline.test.cjs",
     "test:contacts-browser": "node scripts/contacts-browser.test.cjs",
     "test:property-finder": "node --import tsx scripts/property-finder.test.ts && node scripts/property-finder-routes.test.cjs",
     "test:property-finder-browser": "node scripts/property-finder-browser.test.cjs",
@@ -31,7 +31,7 @@
     "test:financing": "node --import tsx scripts/financing.test.ts && node scripts/financing-routes.test.cjs && node --import tsx scripts/mortgage-pdf.test.ts",
     "test:financing-browser": "node scripts/financing-browser.test.cjs",
     "test:financing-db": "node scripts/financing-database.test.cjs",
-    "test:tasks": "node --import tsx scripts/tasks.test.ts && node scripts/tasks-routes.test.cjs",
+    "test:tasks": "node --conditions=react-server --import tsx scripts/tasks.test.ts && node scripts/tasks-routes.test.cjs",
     "test:tasks-db": "node scripts/tasks-database.test.cjs",
     "test:tasks-browser": "node scripts/tasks-browser.test.cjs",
     "test:studio-audit": "node scripts/studio-audit.test.cjs && node scripts/voice-drafts.test.cjs",
@@ -43,7 +43,7 @@
     "test:voice-repair-browser": "node scripts/voice-repair-browser.test.cjs",
     "test:communications": "node scripts/twilio-communications.test.cjs",
     "test:calendar-db": "node scripts/calendar-database.test.cjs",
-    "test:public-marketing": "node --import tsx scripts/public-marketing.test.ts && node scripts/public-contact.test.cjs && node scripts/public-playbook.test.cjs && node scripts/public-capture-assets.test.cjs",
+    "test:public-marketing": "node scripts/marketing-qa.test.mjs && node --conditions=react-server --import tsx scripts/public-marketing.test.ts && node scripts/public-contact.test.cjs && node scripts/public-playbook.test.cjs && node scripts/public-capture-assets.test.cjs && node scripts/accelerator-public.test.cjs && node scripts/accelerator-database-contract.test.cjs",
     "test:public-browser": "node scripts/public-browser.test.cjs",
     "test:public-production": "node scripts/public-production-smoke.cjs",
     "test:public-refinement": "node scripts/public-home-correction.test.cjs",
@@ -66,10 +66,25 @@
     "test:assistant-workspace-browser": "node scripts/assistant-workspace-browser.test.cjs",
     "test:assistant-personalization": "node scripts/assistant-personalization.test.cjs",
     "test:assistant-personalization-browser": "node scripts/assistant-personalization-browser.cjs",
+    "test:managed-messaging": "node scripts/managed-messaging.test.cjs",
+    "test:isv": "node --import tsx scripts/isv-credentials.test.ts && node --import tsx scripts/a2p-readiness.test.ts && node scripts/isv-services.test.cjs && node scripts/customer-care-consent.test.cjs && node scripts/customer-care-qa.test.cjs && node scripts/twilio-audit/inventory.test.mjs && node scripts/isv-disabled-release.test.cjs",
+    "test:isv-db": "node scripts/isv-database.test.cjs && node scripts/isv-database.test.cjs --release-prerequisites",
+    "test:isv-browser": "node scripts/isv-registration-browser.cjs",
     "test:contact-allowance": "node scripts/contact-allowance.test.cjs && node scripts/contact-allowance/import.test.cjs && node scripts/contact-allowance/identity.test.cjs",
     "test:campaign-reliability": "node scripts/campaign-reliability/database.cjs && node scripts/campaign-reliability/api.cjs",
     "test:campaign-reliability-browser": "node scripts/campaign-reliability/browser.cjs",
-    "test:dotloop": "node --import tsx scripts/dotloop-security.test.ts && node scripts/dotloop-routes.test.cjs && node scripts/dotloop-database.test.cjs && node scripts/dotloop-database.test.cjs --schema-only"
+    "test:dotloop": "node --import tsx scripts/dotloop-security.test.ts && node scripts/dotloop-routes.test.cjs && node scripts/dotloop-database.test.cjs && node scripts/dotloop-database.test.cjs --schema-only",
+    "test:internal-accounts": "node scripts/internal-accounts.test.cjs && node scripts/internal-accounts-api.test.cjs && node scripts/internal-boundary.test.cjs",
+    "test:owner-sms": "node scripts/owner-sms-consent.test.cjs && node scripts/owner-sms-manager.test.cjs && node scripts/owner-sms-confirmation.test.cjs && node scripts/owner-sms-service.test.cjs && node scripts/owner-sms-staging-api.test.cjs && node scripts/owner-sms-boundary.test.cjs && node scripts/owner-tollfree.test.cjs",
+    "test:owner-sms-browser": "node scripts/owner-sms-browser.cjs && node scripts/owner-sms-manager-browser.cjs",
+    "test:contacts-pipeline-browser": "node scripts/contacts-pipeline-browser.cjs",
+    "test:growth": "node scripts/growth-model.test.cjs && node scripts/growth-api.test.cjs && node scripts/growth-database.test.cjs && node scripts/growth-release-package.test.cjs && node scripts/verify-growth-preview-isolation.test.cjs && node scripts/growth-journey.test.cjs",
+    "test:growth-browser": "node scripts/growth-browser.cjs",
+    "test:workspace-branding": "node scripts/workspace-branding.test.cjs",
+    "test:workspace-branding-browser": "node scripts/workspace-branding-browser.cjs",
+    "test:pipeline-customization": "node scripts/pipeline-customization.test.cjs && node scripts/pipeline-customization-db.test.cjs",
+    "test:pipeline-customization-browser": "node scripts/pipeline-customization-browser.cjs",
+    "test:newsletter-studio": "node --import tsx scripts/newsletter-studio.test.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.3.5",
@@ -93,7 +108,6 @@
     "pdf-lib": "1.17.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.3.14",
     "@tailwindcss/forms": "^0.5.11",
     "@types/node": "^22.10.0",
     "@types/papaparse": "^5.3.15",
@@ -102,11 +116,13 @@
     "cross-env": "^10.1.0",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.2.6",
-    "playwright-core": "1.56.1",
     "tsx": "^4.19.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "@electric-sql/pglite": "0.3.14",
+    "playwright-core": "1.56.1"
   },
   "optionalDependencies": {
     "utf-8-validate": "^5.0.10"
   }
 }
+

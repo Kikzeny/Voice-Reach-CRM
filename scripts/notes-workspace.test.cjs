@@ -192,7 +192,7 @@ test("AI structured output requires exact transcript quotes and never accepts ma
 });
 test("AI prompt uses no fallback fabricated summaries and safely handles timeout or invalid JSON", async () => {
   const f = fixture(),
-    ai = f.load("lib/notes/ai"),
+    ai = f.load("lib/notes/ai-server"),
     old = process.env.ANTHROPIC_API_KEY,
     fetch = global.fetch;
   try {

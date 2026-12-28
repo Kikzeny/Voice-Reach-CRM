@@ -1,0 +1,41 @@
+const assert=require('node:assert/strict');
+const {setup}=require('./owner-sms-confirmation.test.cjs');
+async function prepared(scopes={service:true,marketing:false},confirm=true){
+ const f=await setup(scopes);
+ const input={ownerId:f.owner,receiptId:f.receipt,contactId:f.id(901),purpose:'appointment_reminder',contextId:f.id(950)};
+ f.tables.calendar_events=[{id:input.contextId,owner_id:f.owner,contact_id:input.contactId,starts_at:new Date(Date.now()+3600000).toISOString(),title:'PROMOTIONAL FREE TEXT MUST NEVER BE COPIED',metadata:{status:'scheduled',version:'synthetic-version'}}];
+ if(confirm)await f.run();
+ const service=f.load('lib/messaging/owner-sms/service-staging');
+ return {...f,input,send:patch=>service.simulateOwnerServiceMessage({...input,...patch})};
+}
+module.exports={prepared};
+if(require.main===module)(async()=>{
+ let checks=0;const ok=v=>{assert(v);checks++;};const deny=async(fn,pattern)=>{await assert.rejects(fn,pattern);checks++;};
+ const pending=await prepared(undefined,false);await deny(()=>pending.send(),/completed_confirmation_required/);
+ const f=await prepared();const r=await f.send();ok(r.status==='simulated_accepted'&&r.classification==='service'&&!r.sendingAuthorized);
+ ok(r.body.includes('KIKZENY CARTAGENA LLC')&&r.body.includes('STOP')&&!r.body.includes('PROMOTIONAL'));
+ ok((await f.send()).status==='duplicate');ok(!!await f.store.ownerSmsConsentIssue(f.owner,f.phone));ok(f.payloads.length===0);
+ await deny(()=>f.send({body:'Buy this listing now'}));await deny(()=>f.send({purpose:'marketing'}));await deny(()=>f.send({purpose:'unclassified'}));
+ const foreign=await prepared();foreign.tables.calendar_events[0].owner_id='foreign';await deny(()=>foreign.send(),/appointment_context_unavailable/);
+ const contact=await prepared();contact.tables.calendar_events[0].contact_id=contact.id(999);await deny(()=>contact.send(),/appointment_context_unavailable/);
+ const stale=await prepared();stale.tables.calendar_events[0].starts_at=new Date(Date.now()-1).toISOString();await deny(()=>stale.send(),/appointment_context_unavailable/);
+ const marketing=await prepared({service:false,marketing:true});await deny(()=>marketing.send(),/service_scope_required/);
+ const stopped=await prepared();stopped.tables.communication_suppressions.push({owner_id:stopped.owner,phone:stopped.phone,channel:'sms'});await deny(()=>stopped.send(),/suppressed_or_unavailable/);
+ const dnc=await prepared();dnc.tables.contacts[0].opt_out_requested=true;await deny(()=>dnc.send(),/contact_not_eligible/);
+ const changedSender=await prepared();changedSender.assignment.from_number='+17602497948';await deny(()=>changedSender.send(),/completed_confirmation_required/);
+ const unknown=await prepared(undefined,false);await unknown.run({}, {outcome:'unknown'});await deny(()=>unknown.send(),/completed_confirmation_required/);
+ const revoked=await prepared();await revoked.store.reviewSubmission(revoked.owner,{receiptId:revoked.receipt,verified:false,decision:'revoke',method:'not_verified',reference:'SYNTHETIC withdrawal',scopes:{service:false,marketing:false},operationId:revoked.id(960)});await deny(()=>revoked.send(),/reviewed_matching_consent_required/);
+ const inquiry=await prepared();inquiry.tables.inbound_communications=[{id:inquiry.input.contextId,owner_id:inquiry.owner,contact_id:inquiry.input.contactId,from_number:inquiry.phone,kind:'sms',status:'received',classification:'Question',provider_id:'SM'+'9'.repeat(32),received_at:new Date().toISOString(),to_number:'+18339977884',body:'Untrusted message body: special offer'}];
+ const answer=await inquiry.send({purpose:'inquiry_follow_up'});ok(answer.status==='simulated_accepted'&&!answer.body.includes('special offer'));
+ inquiry.tables.inbound_communications[0].to_number='+17602497947';await deny(()=>inquiry.send({purpose:'inquiry_follow_up'}),/inquiry_context_unavailable/);
+ inquiry.tables.inbound_communications[0].to_number='+18339977884';
+ inquiry.tables.inbound_communications[0].classification='Opt-out';await deny(()=>inquiry.send({purpose:'inquiry_follow_up'}),/inquiry_context_unavailable/);
+ const transaction=await prepared();transaction.tables.business_growth_records=[{id:transaction.input.contextId,owner_id:transaction.owner,record_type:'revenue',payload:{contactId:transaction.input.contactId,status:'potential',currency:'USD',reference:'SYNTHETIC transaction context'},version:1}];
+ await deny(()=>transaction.send({purpose:'transaction_update'}),/transaction_context_unavailable/);
+ transaction.tables.business_growth_records[0].payload.status='pending';ok((await transaction.send({purpose:'transaction_update'})).status==='simulated_accepted');
+ transaction.tables.business_growth_records[0].payload.status='closed';transaction.tables.business_growth_records[0].version=2;await deny(()=>transaction.send({purpose:'transaction_update'}),/transaction_context_unavailable/);
+ transaction.tables.business_growth_records[0].payload.actualConfirmed=true;transaction.tables.business_growth_records[0].payload.actualCloseDate=new Date().toISOString().slice(0,10);ok((await transaction.send({purpose:'transaction_update'})).status==='simulated_accepted');
+ const concurrent=await prepared();const results=await Promise.all([concurrent.send(),concurrent.send()]);ok(results.filter(x=>x.status==='simulated_accepted').length===1&&results.filter(x=>x.status==='duplicate').length===1);
+ process.env.VERCEL_ENV='production';await deny(()=>concurrent.send(),/confirmation_sandbox_disabled/);
+ console.log(JSON.stringify({result:'PASS',checks,scope:'Consolidated real consent/review/confirmation/service modules; owned synthetic context and provider outcomes; service-only never authorizes marketing; no provider requests.'}));
+})().catch(e=>{console.error(e);process.exitCode=1});

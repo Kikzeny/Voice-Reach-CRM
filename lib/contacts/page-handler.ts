@@ -13,6 +13,7 @@ import { categoriesUsedOnContacts, mergeCategoryLists } from "./categories";
 import { z } from "zod";
 const requestSchema = z
   .object({
+    view: z.enum(["list", "pipeline"]).optional(),
     picker:z.literal("true").optional(),
     criteriaOnly:z.literal("true").optional(),
     includeIds:z.string().max(1900).optional(),

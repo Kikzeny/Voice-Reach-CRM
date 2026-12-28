@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { planById, type PlanId } from "@/lib/billing/plans";
@@ -23,6 +24,7 @@ export const POST = withApiHandler(async (request) => {
   }
 
   const ownerId = await requireUserId();
+  if(await hasInternalAccess(ownerId))return apiError("This internal account has permanent complimentary access. No subscription or payment-method change was made.",{status:409,code:"internal_complimentary"});
   const { planId, billingPeriod } = BodySchema.parse(await request.json());
   if (!planById(planId)) return apiError("Invalid plan", { status: 400 });
 

@@ -29,28 +29,36 @@ function readPending(): StartTrialData | null {
 
 /** Queue StartTrial for the dashboard page load (post-signup redirect). */
 export function markTrialStartedPending(data: StartTrialData) {
-  if (typeof window === "undefined") return;
-  if (window.sessionStorage.getItem(FIRED_KEY)) return;
-  window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(data));
+  try {
+    if (typeof window === "undefined") return;
+    if (window.sessionStorage.getItem(FIRED_KEY)) return;
+    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(data));
+  } catch {
+    // Optional analytics must never interrupt a successful trial claim.
+  }
 }
 
 /** Fire Meta StartTrial once per browser session (deduped). */
 export function fireStartTrialOnce(data?: StartTrialData) {
-  if (typeof window === "undefined") return;
-  if (window.sessionStorage.getItem(FIRED_KEY)) return;
+  try {
+    if (typeof window === "undefined") return;
+    if (window.sessionStorage.getItem(FIRED_KEY)) return;
 
-  const payload = data ?? readPending();
-  if (!payload) return;
+    const payload = data ?? readPending();
+    if (!payload) return;
 
-  trackMarketingEvent("trial_started", {
-    plan_id: payload.planId,
-    value: payload.value,
-    currency: "USD",
-    content_name: payload.planId,
-  });
+    trackMarketingEvent("trial_started", {
+      plan_id: payload.planId,
+      value: payload.value,
+      currency: "USD",
+      content_name: payload.planId,
+    });
 
-  window.sessionStorage.setItem(FIRED_KEY, "1");
-  window.sessionStorage.removeItem(PENDING_KEY);
+    window.sessionStorage.setItem(FIRED_KEY, "1");
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Optional analytics must never interrupt a successful trial claim.
+  }
 }
 
 /** Called on dashboard mount to flush a pending trial event after signup redirect. */

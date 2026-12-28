@@ -1,3 +1,4 @@
+import { internalStatus } from "../internal/service";
 import type Stripe from "stripe";
 import { choiceFromPrice } from "./choices";
 import { getStripe, isStripeConfigured } from "@/lib/stripe/config";
@@ -5,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { AssistantFailure } from "@/lib/assistant/store";
 import { AI_LIMITS, AI_PLAN_VERSION, type AiTier } from "./catalog";
 export type AiEntitlement = {
+  internal?: boolean;
   verified: boolean;
   tier: AiTier | null;
   crmPlan: string | null;
@@ -88,6 +90,9 @@ export function entitlementFromSubscription(
   };
 }
 export async function aiEntitlement(owner: string): Promise<AiEntitlement> {
+  const internal=await internalStatus(owner);
+  if(internal?.enabled){const start=new Date();start.setUTCHours(0,0,0,0);const end=new Date(start.getTime()+86400000);return {verified:true,tier:"pro",crmPlan:"internal",status:"internal_complimentary",periodStart:start.toISOString(),periodEnd:end.toISOString(),subscriptionId:null,internal:true};}
+
   if (
     process.env.NODE_ENV !== "production" &&
     (process.env.AI_BETA_PLUS_OWNER_IDS ?? "")
@@ -170,7 +175,7 @@ export async function aiEntitlement(owner: string): Promise<AiEntitlement> {
 export const aiMeteringEnabled = () =>
   process.env.MYARI_AI_ENTITLEMENTS_ENABLED === "true";
 export function aiCaps(e: AiEntitlement) {
-  return e.tier ? AI_LIMITS[e.tier] : null;
+  return !e.internal && e.tier ? AI_LIMITS[e.tier] : null;
 }
 export const aiVersion = AI_PLAN_VERSION;
 

@@ -1,3 +1,6 @@
+import { hasInternalAccess, internalPaidActivityIssue } from "./internal/service";
+import { readSubscriptionStatus } from "./read-subscription";
+import { subscriptionMayUseMessaging } from "@/lib/messaging/managed-policy";
 import { effectiveContactAllowance } from "@/lib/contacts/allowance";
 import { verifiedUsageCount } from "./usage-count";
 import {
@@ -42,9 +45,9 @@ export async function resolveOwnerPlan(ownerId: string): Promise<PlanOption> {
 
 /** Free trial or unpaid accounts - apply hard SMS/RVM/email caps. */
 export async function isTrialUsagePeriod(ownerId: string): Promise<boolean> {
-  const saved = await loadSavedSettings(ownerId);
-  const status = saved?.billing.subscriptionStatus ?? "none";
-  return status !== "active";
+  if(await hasInternalAccess(ownerId))return false;
+  const current = await readSubscriptionStatus(ownerId);
+  return !current.verified || current.status !== "active";
 }
 
 async function countChannelSends(ownerId: string, channel: "sms" | "email" | "voicemail") {
@@ -131,11 +134,14 @@ export async function assertCanSendChannel(
 ) {
   const usage = await getPlanUsage(ownerId);
   const plan = usage.plan;
-  const saved = await loadSavedSettings(ownerId);
-  if (!["active", "trialing"].includes(saved?.billing.subscriptionStatus ?? "none")) {
+  if(process.env.INTERNAL_ACCOUNT_PAID_EXECUTION_ENABLED==="true"&&await hasInternalAccess(ownerId))return {ok:true as const,usage,internalBudgetBoundaryRequired:true};
+  const internalIssue=await internalPaidActivityIssue(ownerId);
+  if(internalIssue)return {ok:false as const,usage,error:internalIssue,code:"internal_provider_disabled"};
+  const current = await readSubscriptionStatus(ownerId);
+  if (!subscriptionMayUseMessaging(current)) {
     return { ok: false as const, usage, error: "An active subscription or trial is required to send.", code: "subscription_inactive" };
   }
-  const onTrial = await isTrialUsagePeriod(ownerId);
+  const onTrial = current.status === "trialing";
   const caps = FOUNDING_100.trialUsageCaps;
 
   if (onTrial && channel === "sms" && usage.smsUsed >= caps.sms) {

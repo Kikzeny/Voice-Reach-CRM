@@ -1,8 +1,13 @@
 "use client";
 
 import { readUtmAttribution } from "./utm";
+import { isMarketingQaSession } from "./qa";
 
 export type MarketingEvent =
+  | "calculator_used"
+  | "checklist_used"
+  | "practice_started"
+  | "practice_completed"
   | "page_view"
   | "cta_click"
   | "start_trial_click"
@@ -31,15 +36,14 @@ function metaEvent(name: string, props?: EventProps) {
   if (typeof window === "undefined" || !window.fbq) return;
   const map: Record<string, string> = {
     page_view: "PageView",
-    cta_click: "Lead",
-    start_trial_click: "Lead",
+    brokerage_demo_request: "Lead",
+    contact_form_submit: "Contact",
     trial_started: "StartTrial",
-    signup_started: "CompleteRegistration",
     checkout_started: "InitiateCheckout",
     demo_video_play: "ViewContent",
   };
-  const event = map[name] ?? "Lead";
-  window.fbq("track", event, props ?? {});
+  const event = map[name];
+  window.fbq(event ? "track" : "trackCustom", event ?? name, props ?? {});
 }
 
 function gaEvent(name: string, props?: EventProps) {
@@ -50,6 +54,7 @@ function gaEvent(name: string, props?: EventProps) {
 /** Unified marketing event - Meta Pixel + GA4 when configured */
 export function trackMarketingEvent(name: MarketingEvent, props: EventProps = {}) {
   if (typeof window === "undefined") return;
+  if (isMarketingQaSession()) return;
   const utm = readUtmAttribution();
   const payload = { ...utm, ...props, event: name };
 

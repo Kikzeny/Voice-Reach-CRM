@@ -122,7 +122,11 @@ async function handleInboundEvent(request: Request, kind: "sms" | "call") {
   }
   const contact = uniqueContactMatch(contacts, caller);
   const body = String(raw.Body ?? "").slice(0, 10000),
-    classification = kind === "sms" ? classifyReply(body) : "Needs review";
+    classification = kind === "sms"
+      ? raw.OptOutType?.trim().toUpperCase() === "STOP"
+        ? "Opt-out"
+        : classifyReply(body)
+      : "Needs review";
   if (kind === "sms" && !contact) {
     try {
       await quarantineInbound(

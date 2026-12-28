@@ -1,3 +1,5 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 const ELEVENLABS_BASE = "https://api.elevenlabs.io/v1";
 
 function elevenLabsApiKey(): string | null {
@@ -68,6 +70,8 @@ export async function resolveOwnerVoiceId(
 }
 
 export async function synthesizeSpeech(options: {
+  ownerId?: string;
+  operationKey?: string;
   text: string;
   voiceId?: string;
   modelId?: string;
@@ -78,7 +82,8 @@ export async function synthesizeSpeech(options: {
   const voiceId = options.voiceId ?? defaultElevenLabsVoiceId();
   const modelId = options.modelId ?? process.env.ELEVENLABS_MODEL_ID ?? "eleven_turbo_v2_5";
 
-  const response = await fetch(`${ELEVENLABS_BASE}/text-to-speech/${voiceId}`, {
+  if(options.ownerId&&await hasInternalAccess(options.ownerId)&&options.text.length>5000)throw Error("Audio input exceeds the verified cost envelope.");
+  const response = await internalProviderFetch(`${ELEVENLABS_BASE}/text-to-speech/${voiceId}`, {
     method: "POST",
     signal:AbortSignal.timeout(45000),
     headers: {
@@ -91,7 +96,7 @@ export async function synthesizeSpeech(options: {
       model_id: modelId,
       voice_settings: { stability: 0.45, similarity_boost: 0.75 },
     }),
-  });
+  }, {ownerId:options.ownerId,operationKey:options.operationKey,kind:"ai",units:1,contract:`elevenlabs:${modelId}:text5000-v1`});
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -115,6 +120,7 @@ export async function synthesizeSpeech(options: {
 }
 
 export async function cloneVoiceFromSample(options: {
+  ownerId?: string;
   name: string;
   sampleBuffer: ArrayBuffer;
   sampleFileName?: string;
@@ -122,6 +128,7 @@ export async function cloneVoiceFromSample(options: {
   const apiKey = elevenLabsApiKey();
   if (!apiKey) throw new Error("ELEVENLABS_API_KEY is not configured");
 
+  if(options.ownerId&&await hasInternalAccess(options.ownerId))throw Error("Voice cloning requires separate verified setup/recurring fee approval; no provider request made.");
   const form = new FormData();
   form.append("name", options.name);
   form.append(

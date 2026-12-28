@@ -1,0 +1,90 @@
+/* Explicit, scoped presentation hooks. Never change semantic error/warning/status tokens,
+   typography, the public website, body or document-level Tailwind palette. */
+[data-workspace-brand="custom"] .dashboard-nav-active {
+  background: var(--workspace-primary) !important;
+  color: var(--workspace-on-primary) !important;
+  box-shadow: none;
+}
+[data-workspace-brand="custom"]
+  :is(button, a):is(
+    .bg-rose-gold,
+    .bg-rose-gold-deep,
+    .workspace-brand-button
+  ) {
+  background: var(--workspace-primary) !important;
+  color: var(--workspace-on-primary) !important;
+}
+[data-workspace-brand="custom"] .workspace-brand-link {
+  color: var(--workspace-primary-ink);
+}
+[data-workspace-brand="custom"] .workspace-brand-surface {
+  background: var(--workspace-soft);
+}
+[data-workspace-brand="custom"] .workspace-brand-chart {
+  background: var(--workspace-chart);
+  background-image: none;
+}
+[data-workspace-brand="custom"] .workspace-brand-progress {
+  background: var(--workspace-primary);
+  background-image: none;
+}
+[data-workspace-brand="custom"] .workspace-brand-pipeline-heading {
+  border-top: 3px solid var(--workspace-chart);
+  padding-top: 0.75rem;
+}
+[data-workspace-brand="custom"] .workspace-brand-pipeline-count {
+  background: var(--workspace-soft);
+  color: var(--workspace-accent-ink);
+}
+[data-workspace-brand="custom"]
+  :is(.dashboard-luxury-kpi-icon, .workspace-brand-spark) {
+  color: var(--workspace-primary-ink);
+  background-color: var(--workspace-soft);
+}
+[data-workspace-brand="custom"] :is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: 3px;
+}
+/* Compatible with the existing Growth Tracker when its separate PR is released. */
+[data-workspace-brand="custom"]
+  [aria-label="Annual commission goal progress"]
+  > div {
+  background: var(--workspace-primary);
+}
+[data-workspace-brand="custom"]
+  [aria-label^="Monthly earned gross and net commissions"]
+  .bg-rose-gold-deep {
+  background: var(--workspace-chart);
+}
+
+.workspace-material-preview :is(small, h3, h4, p) {
+  color: var(--material-ink);
+}
+
+.brand-kit .workspace-brand-editor .workspace-brand-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+}
+.brand-kit .workspace-brand-editor input[type="checkbox"] {
+  appearance: auto;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  margin-top: 3px;
+}
+.brand-kit .workspace-brand-editor p,
+.brand-kit .workspace-brand-editor label {
+  font-size: 14px;
+}
+.brand-kit .workspace-brand-editor button {
+  font-size: 14px;
+}
+.brand-kit .workspace-brand-editor .workspace-brand-button {
+  color: var(--workspace-on-primary);
+}
+.brand-kit .workspace-brand-editor [role="alert"].bg-amber-50 {
+  color: #78350f;
+}

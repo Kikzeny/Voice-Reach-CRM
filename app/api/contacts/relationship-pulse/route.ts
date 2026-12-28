@@ -1,3 +1,5 @@
+import { withInternalAi } from "@/lib/billing/internal/execution";
+import { createHash } from "node:crypto";
 import { apiOk, withApiHandler } from "@/lib/api-response";
 import { generate } from "@/lib/ai/generate";
 import { requireUserId } from "@/lib/auth";
@@ -14,7 +16,7 @@ export const GET = withApiHandler(async (request: Request) => {
   if (includeAi) {
     try {
       const brief = pulseBriefForAi(pulse);
-      const ai = await generate("relationship_pulse", { tone: "luxury" }, brief);
+      const ai = await withInternalAi(ownerId,`pulse:${createHash("sha256").update(brief).digest("hex")}`,()=>generate("relationship_pulse", { tone: "luxury" }, brief));
       const summary =
         typeof ai.output.summary === "string" ? ai.output.summary.trim() : "";
       if (summary) pulse.aiConciergeHint = summary;

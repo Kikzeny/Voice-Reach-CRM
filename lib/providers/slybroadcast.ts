@@ -1,3 +1,5 @@
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
+import { internalPaidActivityIssue } from "@/lib/billing/internal/service";
 import type {
   ProviderAdapter,
   SendRequest,
@@ -32,6 +34,7 @@ export const slybroadcastProvider: ProviderAdapter = {
   channels: ["voicemail"],
 
   async send(request: SendRequest): Promise<SendResult> {
+    if(request.ownerId&&process.env.INTERNAL_ACCOUNT_PAID_EXECUTION_ENABLED!=="true"){const issue=await internalPaidActivityIssue(request.ownerId);if(issue)return {ok:false,status:"blocked",error:issue};}
     if (request.channel !== "voicemail") {
       return {
         ok: false,
@@ -101,11 +104,11 @@ export const slybroadcastProvider: ProviderAdapter = {
     }
 
     try {
-      const res = await fetch("https://www.mobile-sphere.com/gateway/vmb.php", {
+      const res = await internalProviderFetch("https://www.mobile-sphere.com/gateway/vmb.php", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
-      });
+      }, {ownerId:request.ownerId,operationKey:request.idempotencyKey,kind:"voicemail",units:1,contract:"slybroadcast:one-drop-v1"});
       const text = await res.text();
       const ok = res.ok && /OK|session.?id/i.test(text) && !/ERROR/i.test(text);
       const idMatch = text.match(/session[_ ]?id[=:\s]+([\w-]+)/i);

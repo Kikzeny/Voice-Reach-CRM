@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-02",
+  "base": "a79583d78fddd53b7f15985b5026d02755cc441d",
+  "localChecks": {
+    "ownerConsentServiceAndRoutes": {
+      "result": "PASS",
+      "checks": 34,
+      "boundary": "synthetic auth/database"
+    },
+    "browser": {
+      "result": "PASS",
+      "checks": 23,
+      "boundary": "Actual local Next pages; mocked consent POSTs; no live Clerk/DB writes"
+    },
+    "typecheck": "PASS",
+    "lint": "PASS: 0 errors, 7 existing repository warnings; focused changed files 0 errors",
+    "productionBuild": "PASS: credentials stripped",
+    "security": "PASS",
+    "regressions": "PASS",
+    "fullUnitSuite": "Earlier local pass; final-source run in progress at preparation"
+  },
+  "productionReadOnly": {
+    "auditLogsRLS": true,
+    "clientAccess": false,
+    "serverSelectInsert": true,
+    "existingPublicPaths": {
+      "/sms-consent": 200,
+      "/privacy": 200,
+      "/terms": 200
+    },
+    "newConsentPath": 404
+  },
+  "notPerformed": [
+    "Production deployment",
+    "Production consent writes",
+    "Twilio API operations",
+    "Brand changes",
+    "Number changes",
+    "Resubmission",
+    "SMS delivery",
+    "Billing changes"
+  ],
+  "providerStatus": "Existing Brand reusable in principle for same legal sender; current SID/profile/website/status not independently rechecked: no Twilio credential binding",
+  "publicationStatus": "Not deployed; post-deploy public URLs and receipt persistence still require verification"
+}

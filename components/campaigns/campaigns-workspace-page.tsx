@@ -30,6 +30,7 @@ function CampaignsOwnerWorkspace() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, [search]);
+  if (["edit", "new", "editor", "premium", "newsletter"].some(key => search.has(key))) return <section className="campaigns-workspace"><Link className="cl-button" href="/dashboard/campaigns">Back to campaigns</Link><CampaignBuilderPage /></section>;
   return (
     <div className="campaigns-workspace">
       <div className="flex justify-end px-2">

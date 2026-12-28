@@ -15,7 +15,7 @@ type SavedMetadata = {
   entity_id: string;
   created_at: string;
   metadata?: {
-    blueprint?: { description?: string; audience?: string; goals?: string[] };
+    blueprint?: { id?: string; description?: string; audience?: string; goals?: string[] };
   };
 };
 async function savedMetadata(ownerId: string) {
@@ -28,7 +28,7 @@ async function savedMetadata(ownerId: string) {
   ).catch(() => []);
   const map = new Map<
     string,
-    { description?: string; audience?: string; goals?: string[] }
+    { editorKind?: "newsletter"; description?: string; audience?: string; goals?: string[] }
   >();
   for (const row of rows.sort((a, b) =>
     (b.created_at ?? "").localeCompare(a.created_at ?? ""),
@@ -36,6 +36,7 @@ async function savedMetadata(ownerId: string) {
     const bp = row.metadata?.blueprint;
     if (bp && !map.has(row.entity_id))
       map.set(row.entity_id, {
+        ...(bp.id?.startsWith("newsletter-") ? { editorKind: "newsletter" as const } : {}),
         description:
           typeof bp.description === "string" ? bp.description : undefined,
         audience: typeof bp.audience === "string" ? bp.audience : undefined,
@@ -47,7 +48,7 @@ async function savedMetadata(ownerId: string) {
   return map;
 }
 export async function readLibrary(ownerId: string) {
-  const [campaigns, steps, recipients, metadata] = await Promise.all([
+  const [campaigns, steps, recipients, metadata, removed] = await Promise.all([
     ownedRows<
       Omit<
         LibraryCampaign,
@@ -65,8 +66,10 @@ export async function readLibrary(ownerId: string) {
       ownerId,
     ),
     savedMetadata(ownerId),
+    ownedRows<{ campaign_id: string }>("campaign_editor_drafts", "campaign_id", ownerId, undefined, { state: "removed" }, "campaign_id"),
   ]);
-  return campaigns.map((c) => ({
+  const removedIds = new Set(removed.map(row => row.campaign_id));
+  return campaigns.filter(campaign => !removedIds.has(campaign.id)).map((c) => ({
     ...c,
     ...metadata.get(c.id),
     ...sequenceSummary(steps.filter((s) => s.campaign_id === c.id)),
@@ -74,6 +77,13 @@ export async function readLibrary(ownerId: string) {
       recipients.filter((r) => r.campaign_id === c.id).map((r) => r.contact_id),
     ).size,
   }));
+}
+export async function isRemovedCampaignDraft(ownerId: string, campaignId: string) {
+  const { data, error } = await supabaseAdmin.from("campaign_editor_drafts")
+    .select("campaign_id")
+    .eq("owner_id", ownerId).eq("campaign_id", campaignId).eq("state", "removed").maybeSingle();
+  if (error) throw new Error("Campaign information is temporarily unavailable.");
+  return Boolean(data);
 }
 export async function readPreview(ownerId: string, campaignId: string) {
   const { data: campaign, error } = await supabaseAdmin
@@ -86,7 +96,7 @@ export async function readPreview(ownerId: string, campaignId: string) {
     throw new Error(
       "Campaign information is temporarily unavailable. Please try again.",
     );
-  if (!campaign) return null;
+  if (!campaign || await isRemovedCampaignDraft(ownerId, campaignId)) return null;
   const [steps, recipients, runs, events, contacts, metadata] =
     await Promise.all([
       ownedRows<LibraryStep>("campaign_steps", "*", ownerId, campaignId),

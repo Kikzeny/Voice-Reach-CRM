@@ -68,6 +68,7 @@ export function useCampaignDraft(
     setRecovery(null);
     setComparison(null);
     revision.current = 0;
+    saved.current = draftFingerprint(latest.current);
     pending.current = null;
     blocked.current = false;
     (async () => {
@@ -118,7 +119,6 @@ export function useCampaignDraft(
     };
   }, [ready, owner, id, key, loadAttempt]);
   const dirty =
-    hydrated &&
     hydrationKey === key &&
     ready &&
     draftFingerprint(campaign) !== saved.current;
@@ -128,10 +128,9 @@ export function useCampaignDraft(
   }> => {
     if (
       !owner ||
-      !hydrated ||
       hydrationKey !== key ||
       !ready ||
-      blocked.current
+      (hydrated && blocked.current)
     )
       throw Error(
         "Draft is unavailable or has a conflicting revision. Preserve local changes and review history.",
@@ -139,6 +138,29 @@ export function useCampaignDraft(
     if (busy.current) {
       await busy.current;
       return save();
+    }
+    if (!hydrated) {
+      const currentGeneration = generation.current;
+      const response = await safeFetch<DraftReply>(
+        `/api/campaigns/drafts?id=${id}`,
+        { cache: "no-store" },
+      );
+      if (currentGeneration !== generation.current)
+        throw Error("Editor changed while reconnecting. Your edits are retained.");
+      if (!response.success) {
+        setState("Save Failed");
+        setError(response.error);
+        throw Error(response.error);
+      }
+      if (response.data.draft) {
+        setComparison(response.data.draft.snapshot);
+        setVersions(response.data.versions);
+        throw Error("A saved server draft is available. Review it and use Reload server draft before saving; your local edits are retained.");
+      }
+      revision.current = 0;
+      blocked.current = false;
+      setHydrated(true);
+      setVersions(response.data.versions);
     }
     const snapshot = structuredClone(latest.current),
       text = draftFingerprint(snapshot),
@@ -255,7 +277,7 @@ export function useCampaignDraft(
     return result;
   }, [owner, hydrated, hydrationKey, ready, id, key, baseUpdatedAt]);
   useEffect(() => {
-    if (!ready || hydrationKey !== key || !hydrated || !key || !dirty) return;
+    if (!ready || hydrationKey !== key || !key || !dirty) return;
     try {
       localStorage.setItem(
         recoveryFile.current.storageKey,
@@ -275,7 +297,7 @@ export function useCampaignDraft(
     } catch {
       /* Recovery file remains intact. */
     }
-    if (blocked.current) return;
+    if (!hydrated || blocked.current) return;
     setState("Unsaved changes");
     const timer = setTimeout(() => {
       void save().catch(() => {});

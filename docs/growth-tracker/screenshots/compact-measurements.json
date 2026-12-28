@@ -1,0 +1,26 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "heroHeight": 114,
+    "annualHeight": 297.984375,
+    "financialTop": 295.140625,
+    "financialCount": 6
+  },
+  {
+    "width": 1536,
+    "height": 864,
+    "heroHeight": 114,
+    "annualHeight": 297.984375,
+    "financialTop": 295.140625,
+    "financialCount": 6
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "heroHeight": 114,
+    "annualHeight": 297.984375,
+    "financialTop": 295.140625,
+    "financialCount": 6
+  }
+]

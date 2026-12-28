@@ -1,0 +1,5 @@
+/* Existing Pipeline typography shared with Growth; self-hosted OFL subsets. */
+@font-face { font-family: "MyARI Pipeline Serif"; src: url("/fonts/pipeline/bodoni-moda-400.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "MyARI Pipeline Serif"; src: url("/fonts/pipeline/bodoni-moda-500.woff") format("woff"); font-weight: 500 800; font-display: swap; }
+@font-face { font-family: "MyARI Pipeline Sans"; src: url("/fonts/pipeline/dm-sans-400.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "MyARI Pipeline Sans"; src: url("/fonts/pipeline/dm-sans-500.woff") format("woff"); font-weight: 500 800; font-display: swap; }

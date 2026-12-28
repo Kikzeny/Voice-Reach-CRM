@@ -19,10 +19,12 @@ export function PersonalizedPreviewModal({
   open,
   onClose,
   steps,
+  useSelectedBrandKit,
 }: {
   open: boolean;
   onClose: () => void;
   steps: CampaignStep[];
+  useSelectedBrandKit?: boolean;
 }) {
   const [contactId,setContactId]=useState("");
   const [contactQuery,setContactQuery]=useState("");
@@ -56,6 +58,7 @@ export function PersonalizedPreviewModal({
       title="Personalized message preview"
       description="Review the same subject and body renderer used for delivery. No messages, consent or schedules are changed."
       size="lg"
+      useSelectedBrandKit={useSelectedBrandKit}
     >
       <div className="block text-sm text-taupe">
         Preview for contact

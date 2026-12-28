@@ -39,6 +39,8 @@ type ActivateCampaignModalProps = {
   durationDays: number;
   onConfirm: (options: ActivateCampaignOptions) => void;
   loading?: boolean;
+  selectionOnly?: boolean;
+  initialAudience?: ActivateCampaignOptions | null;
 };
 
 export function ActivateCampaignModal({
@@ -48,6 +50,8 @@ export function ActivateCampaignModal({
   durationDays,
   onConfirm,
   loading,
+  selectionOnly = false,
+  initialAudience,
 }: ActivateCampaignModalProps) {
   const [enrollMode, setEnrollMode] = useState<"all" | "category" | "selected">("category");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -56,12 +60,12 @@ export function ActivateCampaignModal({
 
   useEffect(() => {
     if (!open) return;
-    setEnrollMode("category");
-    setSelectedCategory(null);
-    setSelectedIds(new Set());
+    setEnrollMode(initialAudience?.enrollAllEligible ? "all" : initialAudience?.contactIds?.length ? "selected" : "category");
+    setSelectedCategory(initialAudience?.category ?? null);
+    setSelectedIds(new Set(initialAudience?.contactIds ?? []));
     setSearch("");
 
-  }, [open]);
+  }, [open, initialAudience]);
 
   const recipientPage=useRecipientPage(open,search,[]);
   const contacts=recipientPage.data?.contacts??[];
@@ -115,7 +119,7 @@ export function ActivateCampaignModal({
   const primaryDisabled =
     loading ||
     Boolean(contactError) ||
-    campaign.steps.length === 0 ||
+    (!selectionOnly && campaign.steps.length === 0) ||
     loadingContacts ||
     (enrollMode === "all" && eligibleCount === 0) ||
     (enrollMode === "category" && categoryEligibleCount === 0) ||
@@ -125,14 +129,14 @@ export function ActivateCampaignModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Activate campaign"
-      description="Choose who receives this sequence. Only contacts with documented consent are enrolled."
+      title={selectionOnly ? "Choose an audience" : "Activate campaign"}
+      description={selectionOnly ? "Choose eligible contacts for review. This step saves a selection without enrolling anyone." : "Choose who receives this sequence. Only contacts with documented consent are enrolled."}
       icon="rocket_launch"
       size="lg"
       footer={
         <ModalFooterActions
           onCancel={onClose}
-          primaryLabel={loading ? "Activating…" : "Activate now"}
+          primaryLabel={selectionOnly ? "Use this audience" : loading ? "Activating…" : "Activate now"}
           onPrimary={handleConfirm}
           primaryDisabled={primaryDisabled}
           primaryLoading={loading}
@@ -335,7 +339,7 @@ export function ActivateCampaignModal({
                                   ) : null}
                                 </span>
                               </label>
-                              <CompleteConsentInline contact={c} onUpdated={handleContactUpdated} />
+                              {!selectionOnly && <CompleteConsentInline contact={c} onUpdated={handleContactUpdated} />}
                             </div>
                           </li>
                         );

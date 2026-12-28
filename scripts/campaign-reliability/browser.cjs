@@ -14,6 +14,7 @@ const esbuild = require("esbuild");
     entryPoints: [path.join(fixture, "entry.jsx")],
     bundle: true,
     write: false,
+    loader: { ".css": "empty" },
     jsx: "automatic",
     tsconfig: path.join(root, "tsconfig.json"),
     alias: {
@@ -26,6 +27,7 @@ const esbuild = require("esbuild");
     define: { "process.env.NODE_ENV": '"development"' },
   });
   const css =
+    fs.readFileSync(path.join(root, "components/newsletters/newsletter-workspace.css"), "utf8") + "\n" +
     fs
       .readdirSync(path.join(root, ".next/static/css"))
       .filter((x) => x.endsWith(".css"))
@@ -81,6 +83,43 @@ const esbuild = require("esbuild");
     route.request().url().startsWith(origin) ? route.continue() : route.abort(),
   );
   try {
+    const newsletter = await browser.newPage();
+    await newsletter.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+    newsletter.on("dialog", dialog => dialog.accept());
+    await newsletter.addInitScript(() => {
+      if (!sessionStorage.getItem("qa-initialized")) {
+        sessionStorage.setItem("qa-initialized", "1");
+        sessionStorage.setItem("qa-missing-draft-storage", "1");
+      }
+    });
+    await newsletter.goto(origin + "/dashboard/newsletters?newsletter=custom");
+    await newsletter.getByText("Draft storage unavailable. Your local changes have not been saved to the server.", {exact:false}).first().waitFor();
+    await newsletter.getByLabel("Subject line", {exact:true}).fill("SYNTHETIC missing-storage recovery");
+    await newsletter.getByLabel("Newsletter content", {exact:true}).fill("SYNTHETIC retained content. No message sent.");
+    await newsletter.waitForFunction(() => Object.keys(localStorage).filter(k => k.startsWith("myari:campaign-draft:")).some(k => {
+      try {return JSON.parse(localStorage.getItem(k)).snapshot.steps[0].title === "SYNTHETIC missing-storage recovery";} catch {return false;}
+    }));
+    await newsletter.reload();
+    await newsletter.getByRole("button", {name:"Restore local edits into this draft"}).click();
+    ok(await newsletter.getByLabel("Subject line", {exact:true}).inputValue() === "SYNTHETIC missing-storage recovery");
+    await newsletter.evaluate(() => {window.__mode="ok";sessionStorage.removeItem("qa-missing-draft-storage");});
+    await newsletter.getByRole("button", {name:"Retry Save Draft",exact:true}).click();
+    await newsletter.getByText("Draft saved to your workspace.", {exact:true}).waitFor();
+    await newsletter.reload();
+    await newsletter.waitForFunction(() => document.querySelector('input[aria-label="Subject line"]')?.value === "SYNTHETIC missing-storage recovery");
+    ok(await newsletter.getByLabel("Newsletter content", {exact:true}).inputValue() === "SYNTHETIC retained content. No message sent.");
+    await newsletter.getByRole("button", {name:"Save Draft",exact:true}).click();
+    ok(await newsletter.evaluate(() => Object.values(JSON.parse(localStorage.getItem("qa-server") || "{}")).length) === 1);
+    await newsletter.goto(origin + "/dashboard/newsletters?library");
+    const filter = newsletter.getByLabel("Find a saved draft");
+    const results = newsletter.locator(".newsletter-drafts h3");
+    await filter.fill(" BUYER ");
+    ok((await results.allTextContents()).join() === "Buyer brief");
+    await filter.fill("unmatched");
+    ok(await results.count() === 0);
+    await newsletter.getByRole("button", {name: "Clear draft search"}).click();
+    ok(await results.count() === 2);
+    await newsletter.close();
     await page.goto(origin + "/dashboard/campaigns");
     page.setDefaultTimeout(10000);
     await page
@@ -90,6 +129,10 @@ const esbuild = require("esbuild");
     await page.waitForFunction(
       () => !document.querySelector("fieldset").disabled,
     );
+    await page.getByRole("button", { name: "Add goal", exact: true }).click();
+    await page.getByLabel("Campaign goal 1", { exact: true }).fill("Book a tour");
+    await page.getByRole("button", { name: "Add goal", exact: true }).click();
+    await page.getByRole("button", { name: "Remove goal 2" }).click();
     await page
       .getByLabel("Campaign name", { exact: true })
       .fill("Commercial preserved");
@@ -112,6 +155,8 @@ const esbuild = require("esbuild");
         "Commercial preserved",
     );
     checks++;
+    ok((await page.getByLabel("Campaign goal 1", { exact: true }).inputValue()) === "Book a tour");
+    ok((await page.getByLabel("Campaign goal 2", { exact: true }).count()) === 0);
     await page.evaluate(() => (window.__mode = "offline"));
     await page
       .getByLabel("Campaign description", { exact: true })
@@ -281,7 +326,7 @@ const esbuild = require("esbuild");
     await page
       .getByLabel("Campaign name", { exact: true })
       .fill("Latest edits before activation");
-    await page.getByRole("button", { name: /Activate campaign/ }).click();
+    await page.getByRole("button", { name: /Review & activate/i }).click();
     await page.getByLabel(/All eligible/).check();
     await page.getByRole("button", { name: "Activate now" }).click();
     await page
@@ -354,50 +399,30 @@ const esbuild = require("esbuild");
         ),
       ),
     );
-    await page.getByRole("button", { name: "Edit copy", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .locator("textarea")
-      .fill("Modal typing is saved before Done");
-    await page.waitForFunction(() =>
-      Object.values(JSON.parse(localStorage.getItem("qa-server"))).some((x) =>
-        x.snapshot.steps.some(
-          (s) => s.description === "Modal typing is saved before Done",
-        ),
+    const firstStep = page.locator(".campaign-journey > li").first();
+    await firstStep.locator("summary").click();
+    await firstStep.getByRole("button", { name: "Edit message", exact: true }).click();
+    await firstStep.locator("textarea").fill("Unconfirmed text must remain local");
+    await firstStep.getByRole("button", { name: "Cancel", exact: true }).click();
+    ok(await page.evaluate(() =>
+      !Object.values(JSON.parse(localStorage.getItem("qa-server"))).some((item) =>
+        item.snapshot.steps.some(step => step.description.includes("Unconfirmed text must remain local")),
       ),
-    );
-    await page
-      .getByRole("dialog")
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "qa.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("test"),
-      });
-    await page
-      .getByRole("dialog")
-      .locator("textarea")
-      .fill("Typing during upload must survive");
+    ));
+    await firstStep.getByRole("button", { name: "Edit message", exact: true }).click();
+    await firstStep.locator("input[type=file]").setInputFiles({
+      name: "qa.txt", mimeType: "text/plain", buffer: Buffer.from("test"),
+    });
+    await firstStep.locator("textarea").fill("Typing during upload must survive");
+    await firstStep.getByRole("button", { name: "Save Changes", exact: true }).click();
     await page.waitForFunction(() =>
-      Object.values(JSON.parse(localStorage.getItem("qa-server"))).some((x) =>
-        x.snapshot.steps.some(
-          (s) =>
-            s.description === "Typing during upload must survive" &&
-            s.attachments?.length === 1,
+      Object.values(JSON.parse(localStorage.getItem("qa-server"))).some((item) =>
+        item.snapshot.steps.some(step =>
+          step.description.includes("Typing during upload must survive") && step.attachments?.length === 1,
         ),
       ),
     );
     checks++;
-    await page.keyboard.press("Escape");
-    ok(
-      await page.evaluate(() =>
-        Object.values(JSON.parse(localStorage.getItem("qa-server"))).some((x) =>
-          x.snapshot.steps.some(
-            (s) => s.description === "Typing during upload must survive",
-          ),
-        ),
-      ),
-    );
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({
       path: path.join(root, "docs/campaign-reliability/saved-desktop.png"),
@@ -408,6 +433,36 @@ const esbuild = require("esbuild");
       path: path.join(root, "docs/campaign-reliability/saved-mobile.png"),
       fullPage: true,
     });
+    await page.goto(`http://127.0.0.1:${server.address().port}/dashboard/campaigns?new=1`);
+    await page.getByLabel("Campaign name").fill("Guided draft");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose audience", exact: true }).click();
+    const audienceDialog = page.getByRole("dialog", { name: "Choose an audience" });
+    await audienceDialog.getByLabel(/All eligible/).check();
+    await audienceDialog.getByRole("button", { name: "Use this audience" }).click();
+    ok(!(await page.evaluate(() => window.__requests)).some(r => r.path === "/api/campaigns/builder"));
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: /Add step/i }).click();
+    const stepDialog = page.getByRole("dialog", { name: "Add automation step" });
+    await stepDialog.getByRole("button", { name: /^mail email$/i }).click();
+    await stepDialog.locator("input").first().fill("Guided follow-up");
+    await stepDialog.getByRole("button", { name: "Add to sequence" }).click();
+    const wizardStep = page.locator(".campaign-journey > li").first();
+    await wizardStep.locator("summary").click();
+    const inlineEdit = wizardStep.getByRole("button", { name: "Edit message", exact: true });
+    await inlineEdit.click();
+    const wizardSave = page.getByRole("button", { name: "Save Draft", exact: true });
+    ok(await wizardSave.isDisabled());
+    await wizardStep.getByRole("button", { name: "Cancel", exact: true }).click();
+    ok(await wizardSave.isEnabled());
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("heading", { name: "Review campaign" }).waitFor();
+    await page.getByRole("heading", { name: "Readiness checklist" }).waitFor();
+    ok(await page.getByText("Unable to Verify", { exact: true }).count() >= 1);
+    await page.getByRole("button", { name: "Review & activate" }).click();
+    ok(await page.getByRole("dialog", { name: "Activate campaign" }).getByLabel(/All eligible/).isChecked());
+    await page.getByRole("dialog", { name: "Activate campaign" }).getByRole("button", { name: "Cancel" }).click();
+    ok(!(await page.evaluate(() => window.__requests)).some(r => r.path === "/api/campaigns/builder"));
     ok(errors.length === 0);
     console.log(
       `PASS ${checks} browser assertions: autosave, refresh restoration, failed requests, local recovery, navigation warning, retry, version restore, conflict preservation; actual editor + synthetic API. No hosted authentication or outbound delivery.`,

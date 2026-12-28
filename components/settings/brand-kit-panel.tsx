@@ -1,4 +1,6 @@
 "use client";
+import { WorkspaceBrandEditor } from "@/components/branding/workspace-brand-editor";
+import { materialTheme } from "@/lib/branding/workspace-theme";
 import { AssistantPreferencesFields } from "./assistant-preferences";
 import { AuthorizedVoicePreference } from "./authorized-voice-preference";
 import { useEffect, useRef, useState } from "react";
@@ -130,6 +132,12 @@ export function BrandKitPanel({
       setAiBusy(false);
     }
   };
+  const safeMaterials =
+    /^#[0-9a-fA-F]{6}$/.test(kit.primaryColor) &&
+    /^#[0-9a-fA-F]{6}$/.test(kit.secondaryColor) &&
+    /^#[0-9a-fA-F]{6}$/.test(kit.accentColor)
+      ? materialTheme(kit)
+      : materialTheme(defaults);
   const completed = steps.filter((s) => s.done).length;
   const fields: [keyof BrandKit, string][] = [
     ["agentName", "Agent name"],
@@ -144,6 +152,11 @@ export function BrandKitPanel({
   ];
   return (
     <div className="brand-kit">
+      <WorkspaceBrandEditor
+        kit={kit}
+        logoUrl={images.logo}
+        onChange={onChange}
+      />
       <section className="brand-card">
         <h3>Mortgage PDF presentation</h3>
         <p>
@@ -299,22 +312,6 @@ export function BrandKitPanel({
         )}
         <div className="brand-fields">
           <label>
-            Primary brand color
-            <input
-              type="color"
-              value={kit.primaryColor}
-              onChange={(e) => edit({ primaryColor: e.target.value })}
-            />
-          </label>
-          <label>
-            Secondary brand color
-            <input
-              type="color"
-              value={kit.secondaryColor}
-              onChange={(e) => edit({ secondaryColor: e.target.value })}
-            />
-          </label>
-          <label>
             Preferred font
             <select
               value={kit.font}
@@ -408,11 +405,13 @@ export function BrandKitPanel({
           ))}
         </div>
         <div
-          className="brand-preview"
+          className="brand-preview workspace-material-preview"
           style={{
-            borderTopColor: kit.primaryColor,
+            borderTopColor: safeMaterials.primary,
             fontFamily: kit.font,
-            background: kit.secondaryColor,
+            background: safeMaterials.secondary,
+            color: safeMaterials.ink,
+            ["--material-ink" as string]: safeMaterials.ink,
           }}
         >
           <small>

@@ -1,0 +1,52 @@
+name: Pipeline customization isolation
+on:
+  pull_request:
+    paths:
+      - "lib/contacts/pipeline/**"
+      - "components/crm/pipeline/**"
+      - "app/api/contacts/pipeline/**"
+      - "scripts/pipeline-customization*"
+      - "supabase/migrations/*customizable_contact_pipeline*"
+      - ".github/workflows/pipeline-customization.yml"
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: myari_pipeline_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:pipeline-customization
+      - run: node scripts/pipeline-customization-concurrency.cjs
+        env:
+          MYARI_PIPELINE_PG_TEST: "1"
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: myari_pipeline_test
+          PGPASSWORD: synthetic_ci_only
+      - run: node scripts/workspace-branding-styles.cjs
+      - run: ./node_modules/.bin/playwright-core install --with-deps chromium
+      - run: npm run test:pipeline-customization-browser
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: pipeline-customization-visual-evidence
+          path: docs/pipeline-customization/screenshots
+          retention-days: 14

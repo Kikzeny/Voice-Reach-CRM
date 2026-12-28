@@ -22,6 +22,11 @@ export default function SmsConsentPage() {
       related={[...LEGAL_RELATED.smsConsent]}
     >
       <section className="mt-8 space-y-4 text-[15px] leading-relaxed text-slate-text">
+        <p className="rounded-xl border border-outline-variant/25 bg-white p-4">
+          For KIKZENY CARTAGENA LLC’s own real estate SMS program, use its{' '}
+          <a className="underline" href="/sms-consent/kikrealty">sender-specific communication preferences</a>.
+          MyARI provides the technology; this does not authorize messages for other agents.
+        </p>
         <p>
           ARI is a relationship CRM used by real estate professionals. SMS is used only for
           transactional and relationship follow-ups to people who have already given prior express

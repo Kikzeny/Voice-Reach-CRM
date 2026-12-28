@@ -1,3 +1,5 @@
+import { stableInternalOperation } from "@/lib/billing/internal/execution";
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { legacyAi } from "@/lib/billing/ai/legacy";
 import { apiError, apiSuccess, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
@@ -37,6 +39,7 @@ const BodySchema = z.object({
 
 export const POST = withApiHandler(async (request) => {
   const ownerId = await requireUserId();
+  const internalKey=await hasInternalAccess(ownerId)?await stableInternalOperation(request):null;
   const body = BodySchema.parse(await assistantBody(request));
   try {
     await reserveUsage(ownerId, crypto.randomUUID());
@@ -60,7 +63,7 @@ export const POST = withApiHandler(async (request) => {
       if (!campaign.records[0]) throw new Error("Campaign not found");
       context.campaignName = String(campaign.records[0].name);
     }
-    const operation = crypto.randomUUID();
+    const operation = internalKey??crypto.randomUUID();
     const generateDraft = () => generate(body.task, context, body.brief);
     const result = await legacyAi(
       ownerId,

@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { internalProviderFetch } from "@/lib/billing/internal/execution";
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import {
   aiEntitlement,
   aiMeteringEnabled,
@@ -72,7 +75,9 @@ export const POST = withApiHandler(async (r) => {
         status: 400,
       });
     let measuredSeconds: number | null = null;
-    if (aiMeteringEnabled()) {
+    const internal=await hasInternalAccess(owner);
+    if(internal){measuredSeconds=wavSeconds(new Uint8Array(await file.arrayBuffer()));if(measuredSeconds>600)throw Error("Verified transcription ceiling is 600 seconds");}
+    if (aiMeteringEnabled()&&!internal) {
       const e = await aiEntitlement(owner);
       if (e.tier) {
         try {
@@ -116,7 +121,7 @@ export const POST = withApiHandler(async (r) => {
     data.set("model", "whisper-1");
     data.set("response_format", "verbose_json");
     data.set("temperature", "0");
-    const response = await fetch(
+    const response = await internalProviderFetch(
       "https://api.openai.com/v1/audio/transcriptions",
       {
         method: "POST",
@@ -124,6 +129,7 @@ export const POST = withApiHandler(async (r) => {
         body: data,
         signal: AbortSignal.timeout(60000),
       },
+      {ownerId:owner,operationKey:r.headers.get("Idempotency-Key")||createHash("sha256").update(new Uint8Array(await file.arrayBuffer())).digest("hex"),kind:"ai",units:1,contract:"openai:whisper-1:verified-wav600seconds-v1"},
     );
     if (!response.ok) throw Error();
     const result = await response.json();

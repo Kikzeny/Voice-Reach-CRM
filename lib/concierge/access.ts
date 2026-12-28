@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { apiError, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { ZodError } from "zod";
@@ -35,7 +36,7 @@ export function conciergeHandler(
   return withApiHandler(async (request) => {
     try {
       const actor = await requireUserId();
-      if (staff ? !staffRole(actor) : !eligible(actor))
+      if (staff ? !staffRole(actor) : !(eligible(actor)||await hasInternalAccess(actor)))
         throw new ConciergeError(
           "Concierge is not enabled for this account.",
           404,

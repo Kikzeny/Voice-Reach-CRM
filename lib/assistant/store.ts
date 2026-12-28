@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { stableRecordId } from "@/lib/reviews/store";
@@ -85,6 +86,7 @@ export async function reserveUsage(
   requestId: string,
   now = new Date(),
 ) {
+  if(await hasInternalAccess(owner)){if(!await put(owner,"internal_request",requestId,requestId,{requestId,at:now.toISOString()}))throw new AssistantFailure("This internal request already exists. Recover its saved result.",409);return;}
   const day = now.toISOString().slice(0, 10),
     period = stableRecordId(owner, "assistant-usage", day),
     rows = await entries(owner, "usage", period, 101);
@@ -137,6 +139,7 @@ export async function takeTurn(
     );
 }
 export async function reserveProviderCall(owner: string, requestId: string) {
+  if(await hasInternalAccess(owner))return; // Atomic daily/spending reservation is enforced at the actual HTTP boundary.
   const period = stableRecordId(
       owner,
       "assistant-calls",
@@ -162,6 +165,7 @@ export function tokenCost(input: number, output: number) {
     : null;
 }
 export async function checkObservedBudget(owner: string) {
+  if(await hasInternalAccess(owner))return; // New exact-owner budget replaces these legacy numerical thresholds, not execution safeguards.
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
   const r = await supabaseAdmin

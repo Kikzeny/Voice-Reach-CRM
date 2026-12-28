@@ -107,6 +107,9 @@ function CampaignLibraryWorkspace({ ownerId }: { ownerId: string }) {
   const [pins, setPins] = useState<string[]>([]);
   const [selected, setSelected] = useState<LibraryCampaign | null>(null);
   const [notice, setNotice] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [loadOpen, setLoadOpen] = useState(false);
+  const [loadQuery, setLoadQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState("");
@@ -343,15 +346,39 @@ function CampaignLibraryWorkspace({ ownerId }: { ownerId: string }) {
           sizes="(max-width:768px) 100vw, 1200px"
         />
         <div className="cl-hero-copy">
-          <p className="cl-eyebrow">CAMPAIGNS</p>
-          <h1>Stay connected. Stay top of mind.</h1>
+          <p className="cl-eyebrow">CAMPAIGN STUDIO</p>
+          <h1>Create. Nurture. Convert.</h1>
           <p>
-            Create thoughtful outreach that turns conversations into
-            opportunities.
+            Build automated follow-up campaigns that keep you top of mind and turn more leads into clients.
           </p>
         </div>
       </section>
-      <section className="cl-kpis" aria-label="Campaign summary">
+      <nav className="cl-studio-entry" aria-label="Campaign Studio actions">
+        <button className="cl-button cl-primary" onClick={() => setCreateOpen(true)}>Create New Campaign</button>
+        <button className="cl-button" onClick={() => { setTab("templates"); document.getElementById("studio-campaign-library")?.focus(); }}>Use a Template</button>
+        <button className="cl-button" onClick={() => { setLoadQuery(""); setLoadOpen(true); }}>Load Campaign</button>
+      </nav>
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create New Campaign" description="Choose how you want to begin.">
+        <div className="cl-studio-entry">
+          <button className="cl-button" onClick={() => { setCreateOpen(false); setTab("templates"); }}>Use a Template</button>
+          <Link className="cl-button cl-primary" href="/dashboard/campaigns?new=1#campaign-builder">Start from Scratch</Link>
+        </div>
+        <p className="mt-3 text-sm text-taupe">AI campaign creation is unavailable in this workspace.</p>
+      </Modal>
+      <Modal open={loadOpen} onClose={() => setLoadOpen(false)} title="Load Campaign" description="Search your saved campaigns.">
+        <label className="cl-search">
+          <input type="search" aria-label="Search saved campaigns" value={loadQuery} onChange={event => setLoadQuery(event.target.value)} placeholder="Search by name" />
+        </label>
+        {loading ? <p role="status">Loading saved campaigns…</p> : failed ? <p role="alert">Saved campaigns could not be loaded.</p> : (
+          <ul className="mt-3 grid gap-2">
+            {campaigns.filter(campaign => campaign.name.toLowerCase().includes(loadQuery.trim().toLowerCase())).map(campaign => (
+              <li key={campaign.id}><Link className="cl-button w-full" href={campaign.editorKind === "newsletter" ? `/dashboard/newsletters?edit=${encodeURIComponent(campaign.id)}` : `/dashboard/campaigns/${encodeURIComponent(campaign.id)}`}>{campaign.name}</Link></li>
+            ))}
+            {!campaigns.some(campaign => campaign.name.toLowerCase().includes(loadQuery.trim().toLowerCase())) && <li>No saved campaigns match.</li>}
+          </ul>
+        )}
+      </Modal>
+      <section id="studio-campaign-library" tabIndex={-1} className="cl-kpis" aria-label="Campaign summary">
         {[
           ["Total Campaigns", "campaign", metricRows.total],
           ["Active Campaigns", "play_arrow", metricRows.active],
@@ -415,13 +442,7 @@ function CampaignLibraryWorkspace({ ownerId }: { ownerId: string }) {
               <Icon name="upload" />
               Import campaign
             </button>
-            <Link
-              className="cl-button cl-primary"
-              href="/dashboard/campaigns?new=1#campaign-builder"
-            >
-              <Icon name="add" />
-              Build custom
-            </Link>
+
           </div>
         </div>
         <div className="cl-filters">

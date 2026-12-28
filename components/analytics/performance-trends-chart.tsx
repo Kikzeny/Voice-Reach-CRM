@@ -40,7 +40,7 @@ export function PerformanceTrendsChart({
                 style={{ height: `${total > 0 ? Math.max(heightPct, 4) : 0}%` }}
               >
                 <div
-                  className="absolute bottom-0 w-full rounded-t-lg bg-gradient-to-t from-emerald-muted to-sage"
+                  className="workspace-brand-chart absolute bottom-0 w-full rounded-t-lg bg-gradient-to-t from-emerald-muted to-sage"
                   style={{ height: `${successPct}%` }}
                 />
                 <div

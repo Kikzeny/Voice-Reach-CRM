@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+const compiled = ts.transpileModule(readFileSync("lib/marketing/qa.ts","utf8"), {compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
+const {isMarketingQaSession} = await import("data:text/javascript;base64,"+Buffer.from(compiled).toString("base64"));
+function browser(hostname,search) {
+ const map = new Map();
+ globalThis.window={location:{hostname,search},sessionStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}};
+}
+browser("www.myari.io","");
+assert.equal(isMarketingQaSession(),false);
+window.location.search="?qa=1";
+assert.equal(isMarketingQaSession(),true);
+window.location.search="";
+assert.equal(isMarketingQaSession(),true);
+browser("myari.io","");
+assert.equal(isMarketingQaSession(),false);
+browser("demo.vercel.app","");
+assert.equal(isMarketingQaSession(),true);
+browser("localhost","");
+assert.equal(isMarketingQaSession(),true);
+browser("www.myari.io","?qa=1");
+window.sessionStorage.setItem=()=>{throw Error("blocked")};
+assert.equal(isMarketingQaSession(),true);
+delete globalThis.window;
+assert.equal(isMarketingQaSession(),false);
+assert.match(readFileSync("components/marketing/marketing-scripts.tsx","utf8"),/!enabled \|\|/);
+assert.doesNotMatch(readFileSync("components/marketing/marketing-scripts.tsx","utf8"),/<noscript>/);
+assert.match(readFileSync("lib/marketing/track.ts","utf8"),/if \(isMarketingQaSession\(\)\) return;/);
+assert.match(readFileSync("lib/marketing/utm.ts","utf8"),/\|\| isMarketingQaSession\(\)/);
+console.log("Marketing QA session and initialization guards PASS");

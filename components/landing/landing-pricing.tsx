@@ -12,8 +12,18 @@ import { primaryTrialCta, SITE_OFFER } from "@/lib/marketing/site-offer";
 import { trackMarketingEvent } from "@/lib/marketing/track";
 import { pricingHighlights } from "@/lib/marketing/pricing-guidance";
 
-export function LandingPricing() {
-  const [period, setPeriod] = useState<BillingPeriod>("monthly");
+export function LandingPricing({
+  initialPeriod = "monthly",
+  onPeriodChange,
+}: {
+  initialPeriod?: BillingPeriod;
+  onPeriodChange?: (period: BillingPeriod) => void;
+} = {}) {
+  const [period, setLocalPeriod] = useState<BillingPeriod>(initialPeriod);
+  function setPeriod(next: BillingPeriod) {
+    setLocalPeriod(next);
+    onPeriodChange?.(next);
+  }
   return (
     <section id="pricing" className="approved-pricing landing-shell">
       <div className="approved-pricing-intro">
@@ -58,7 +68,7 @@ export function LandingPricing() {
             )}
             <header>
               <h3>{plan.name}</h3>
-              <p>{plan.description}</p>
+              <p>{plan.id === "pro" ? "High-volume agent" : plan.description}</p>
             </header>
             <div className="approved-price">
               {SITE_OFFER.founding.active && (

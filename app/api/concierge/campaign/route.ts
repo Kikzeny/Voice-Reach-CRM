@@ -1,3 +1,4 @@
+import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { z } from "zod";
 import { apiOk, readApiResponse } from "@/lib/api-response";
 import {
@@ -26,7 +27,7 @@ export const POST = conciergeHandler(async (request, owner) => {
       "Save your discovery before preparing a campaign.",
     );
   const plan = await resolveOwnerPlan(owner);
-  if (plan.id === "starter" && campaign.steps.length > 1)
+  if (!(await hasInternalAccess(owner)) && plan.id === "starter" && campaign.steps.length > 1)
     throw new ConciergeError(
       "Multi-step Concierge campaign drafts require an eligible CRM plan. You can review the template without changing your subscription.",
       403,

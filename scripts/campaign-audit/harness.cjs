@@ -80,13 +80,15 @@ function fixture() {
           return q;
         },
         is(k,v){filters.push(r=>v===null?r[k]==null:r[k]===v);calls.push({table,filter:k,value:v});return q;},
+        not(k,op,v){if(op!=="is"||v!==null)throw Error("Unsupported synthetic not filter");filters.push(r=>r[k]!=null);return q;},
         neq(k, v) {
           filters.push((r) => r[k] !== v);
           return q;
         },
+        like(k, v) { filters.push(r => String(r[k] ?? "").startsWith(v.replace(/%$/, ""))); return q; },
         ilike(k,v){filters.push(r=>String(r[k]??'').replace(/\D/g,'').endsWith(String(v).replace(/\D/g,'')));return q;},
         in(k, v) {
-          filters.push((r) => v.includes(r[k]));
+          filters.push((r) => v.includes(k.includes("->>") ? k.split(/->>?/).reduce((value,part)=>value?.[part],r) : r[k]));
           return q;
         },
         lt(k,v){filters.push(r=>r[k]<v);return q;},
@@ -189,6 +191,7 @@ function fixture() {
     },
   };
   const stubs = {
+    "server-only": {},
     "@clerk/nextjs/server": {
       auth: async () => ({ userId: actor }),
       clerkClient: async () => ({ users: { getUser: async requested => {
@@ -254,7 +257,7 @@ function fixture() {
     }).outputText;
     new Function("require", "module", "exports", code)(
       (name) =>
-        stubs[name] ??
+        (name === "server-only" ? {} : stubs[name]) ??
         (name.startsWith("@/")
           ? load(name.slice(2))
           : name.startsWith(".")
