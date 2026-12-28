@@ -30,10 +30,20 @@ test('Dotloop transaction viewing uses the signed-in connection and validates re
       { id: 13, name: 'Synthetic purchase', loopUrl: 'https://dotloop.com.example.test/m/loop' },
     ] });
   });
-  const { GET } = f.load('app/api/integrations/dotloop/transactions/route.ts');
-  const get = (query = '') => GET(new Request(`https://myari.example.test/transactions${query}`), {});
+  const route = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  assert.equal(route.GET, undefined);
+  const listTransactions = (query = '', origin = 'https://myari.example.test') => route.POST(
+    new Request(`https://myari.example.test/transactions${query}`, {
+      method: 'POST', headers: origin ? { origin } : {},
+    }), {},
+  );
 
-  const result = await get('?page=2');
+  assert.equal((await listTransactions('', 'https://other.example.test')).status, 403);
+  assert.equal((await listTransactions('', null)).status, 403);
+  assert.deepEqual(ownerChecks, []);
+  assert.equal(requests.length, 0);
+
+  const result = await listTransactions('?page=2');
   assert.equal(result.status, 200);
   assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
   const { data } = await result.json();
@@ -43,13 +53,13 @@ test('Dotloop transaction viewing uses the signed-in connection and validates re
   assert.equal(data.loops[1].href, null);
   assert.equal(JSON.stringify(data).includes('Private'), false);
   assert.equal(JSON.stringify(data).includes('qa-owned-token'), false);
-  assert.equal((await get('?profile=3')).status, 404);
+  assert.equal((await listTransactions('?profile=3')).status, 404);
   assert.equal(requests.length, 3);
-  assert.equal((await get('?page=0')).status, 400);
+  assert.equal((await listTransactions('?page=0')).status, 400);
   f.actor('unconnected-owner');
-  assert.equal((await get()).status, 409);
+  assert.equal((await listTransactions()).status, 409);
   f.actor(null);
-  assert.equal((await get()).status, 401);
+  assert.equal((await listTransactions()).status, 401);
   assert.equal(requests.length, 3);
   assert.deepEqual(ownerChecks, [owner, owner, 'unconnected-owner']);
 });
@@ -65,22 +75,24 @@ test('Dotloop failures distinguish missing authorization from an empty account a
       return "qa-token";
     },
   };
-  const { GET } = f.load('app/api/integrations/dotloop/transactions/route.ts');
-  const get = () => GET(new Request('https://myari.example.test/transactions'), {});
+  const { POST } = f.load('app/api/integrations/dotloop/transactions/route.ts');
+  const listTransactions = () => POST(new Request('https://myari.example.test/transactions', {
+    method: 'POST', headers: { origin: 'https://myari.example.test' },
+  }), {});
   let providerResponse = Response.json({ error: 'private provider detail' }, { status: 403 });
   const fetch = t.mock.method(globalThis, 'fetch', async () => providerResponse);
-  assert.equal((await get()).status, 409);
+  assert.equal((await listTransactions()).status, 409);
   assert.equal(fetch.mock.callCount(), 0);
   authorized = true;
-  const denied = await get();
+  const denied = await listTransactions();
   assert.equal(denied.status, 409);
   assert.doesNotMatch(await denied.text(), /private provider detail/);
   providerResponse = Response.json({ data: [] });
-  const empty = await get();
+  const empty = await listTransactions();
   assert.equal(empty.status, 200);
   assert.deepEqual((await empty.json()).data, { profiles: [], profileId: null, page: 1, hasNext: false, loops: [] });
   providerResponse = Response.json({ error: 'private provider detail' });
-  const malformed = await get();
+  const malformed = await listTransactions();
   assert.equal(malformed.status, 502);
   assert.doesNotMatch(await malformed.text(), /private provider detail/);
 });

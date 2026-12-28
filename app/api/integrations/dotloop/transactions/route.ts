@@ -12,9 +12,13 @@ const positiveInteger = z
   .transform(Number)
   .refine(Number.isSafeInteger);
 
-export const GET = withApiHandler(async (request) => {
+/** Listing can refresh expired OAuth credentials. Require an explicit same-origin request. */
+export const POST = withApiHandler(async (request) => {
   const ownerId = await requireUserId();
   const url = new URL(request.url);
+  if (request.headers.get("origin") !== url.origin) {
+    return apiError("Same-origin request required", { status: 403 });
+  }
   const profile = positiveInteger
     .optional()
     .parse(url.searchParams.get("profile") ?? undefined);

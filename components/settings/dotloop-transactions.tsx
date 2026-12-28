@@ -16,6 +16,7 @@ export function DotloopTransactions() {
     if (profileId != null) query.set("profile", String(profileId));
     const response = await safeFetch<Transactions>(
       `/api/integrations/dotloop/transactions?${query}`,
+      { method: "POST" },
     );
     if (response.success) setResult(response.data);
     else {
