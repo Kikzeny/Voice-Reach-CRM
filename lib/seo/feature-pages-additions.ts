@@ -371,30 +371,30 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automation Workflows & Rules for Real Estate",
     description:
-      "Build reviewed timed follow-up sequences in MyARI. Automatic pipeline-stage, inactivity and milestone triggers are in development.",
-    h1: "Build follow-up sequences that fit your process",
+      "Configure automation rules in MyARI to trigger follow-up actions based on lead behavior, pipeline stage, and timing.",
+    h1: "Automation Rules Beyond Basic Sequences",
     eyebrow: "Automation workflows",
     intro:
-      "Build and review timed follow-up sequences. Sending requires plan access, a configured provider and eligible recipients. Automatic pipeline-stage, inactivity and milestone triggers are in development.",
+      "Campaigns handle scheduled outreach. Automation workflows add rules - when a lead moves stages, goes quiet, or hits a milestone, MyARI can trigger the next action automatically.",
     sections: [
       {
-        h2: "Follow-up that fits your process",
+        h2: "Rules that match your process",
         paragraphs: [
-          "Choose a sequence for each audience and review the messages, timing and eligibility before activation.",
+          "Define workflows that reflect how you actually sell - nurture paths for cold leads, accelerated sequences for hot portal inquiries, and re-engagement when someone stalls.",
         ],
       },
       {
-        h2: "Prepare reusable follow-up steps",
+        h2: "Less manual babysitting",
         paragraphs: [
-          "Prepare reusable follow-up steps in advance; once sending is configured, review actual recorded results.",
+          "Set the logic once and let MyARI enforce consistency across your pipeline - so every lead gets the same high standard of follow-up even when you're slammed.",
         ],
       },
     ],
     highlights: [
-      { title: "Timed sequence steps", body: "Set the timing for reviewed campaign steps." },
-      { title: "Stage-based logic — in development", body: "Automatic stage, inactivity and milestone triggers are in development." },
-      { title: "Review before activation", body: "Confirm messages, timing and recipient eligibility." },
-      { title: "Pairs with campaigns", body: "Campaigns support timed steps; automatic rule triggers are in development." },
+      { title: "Workflow rules", body: "Trigger actions from lead behavior." },
+      { title: "Stage-based logic", body: "Different paths for different pipeline stages." },
+      { title: "Consistent execution", body: "Same process for every lead." },
+      { title: "Pairs with campaigns", body: "Rules and sequences work together." },
     ],
     relatedProductHref: "/features/campaign-builder",
     relatedProductLabel: "campaign builder",
