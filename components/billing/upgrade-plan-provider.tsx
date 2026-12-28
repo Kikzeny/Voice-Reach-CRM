@@ -111,7 +111,7 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
     if (internalAccess) { clearPendingPlan(); return; }
     if (trialActivateAttempted.current || pendingCheckoutSession()) return;
     if (!readPendingPlan()) return;
-    if (billing.subscriptionStatus === "trialing" || billing.subscriptionStatus === "active") {
+    if (billing.subscriptionStatus === "trialing" || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "paused") {
       clearPendingPlan();
       return;
     }
@@ -166,6 +166,11 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
   }, [showBillingStatus, settings, internalAccess]);
 
   const startCheckout = useCallback(async (planId: PlanId) => {
+    if (billing.subscriptionStatus === "paused") {
+      setOpen(false);
+      router.push("/dashboard/settings?tab=billing");
+      return;
+    }
     setSaving(true);
     setToast(null);
     setCheckoutError(null);
@@ -256,7 +261,7 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
     } finally {
       setSaving(false);
     }
-  }, [billing.planId, billing.subscriptionStatus, showBillingStatus]);
+  }, [billing.planId, billing.subscriptionStatus, router, showBillingStatus]);
 
   useEffect(() => {
     if (searchParams.get("upgrade") !== "1") return;
@@ -299,9 +304,13 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
   // No forced lockouts so you can freely build, demo, and test accounts without Stripe payment
 
   const openUpgrade = useCallback(() => {
+    if (billing.subscriptionStatus === "paused") {
+      router.push("/dashboard/settings?tab=billing");
+      return;
+    }
     void loadSettings();
     setOpen(true);
-  }, [loadSettings]);
+  }, [billing.subscriptionStatus, loadSettings, router]);
 
   return (
     <UpgradePlanContext.Provider

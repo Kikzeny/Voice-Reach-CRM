@@ -1,9 +1,10 @@
 import { getStripe, isStripeConfigured } from "@/lib/stripe/config";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { subscriptionStatus } from "./verification";
 /** Read only. Does not alter entitlements, create charges or change subscriptions. */
 export async function readSubscriptionStatus(owner: string): Promise<{
   verified: boolean;
-  status: "active" | "trialing" | "canceled" | "none";
+  status: ReturnType<typeof subscriptionStatus> | "none";
   checkedAt?: string;
   billingPeriod?: "monthly" | "yearly";
   billedAmount?: number;
@@ -48,6 +49,7 @@ export async function readSubscriptionStatus(owner: string): Promise<{
     const active = subscriptions.data.find(
       (s) => s.status === "active" || s.status === "trialing",
     );
+    const current = active ?? subscriptions.data.find((s) => s.status === "paused");
     const item = active?.items?.data?.[0],
       price = item?.price;
     const billingPeriod =
@@ -71,8 +73,8 @@ export async function readSubscriptionStatus(owner: string): Promise<{
       ...(billingPeriod && billedAmount !== undefined
         ? { billingPeriod, billedAmount }
         : {}),
-      status: active
-        ? (active.status as "active" | "trialing")
+      status: current
+        ? subscriptionStatus(current.status)
         : subscriptions.data.length
           ? "canceled"
           : "none",
