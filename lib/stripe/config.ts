@@ -16,6 +16,19 @@ export function appBaseUrl() {
   );
 }
 
+export function aiCheckoutReturnOrigin(request: Request) {
+  const hostname = process.env.VERCEL_URL;
+  if (
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.MYARI_AI_STRIPE_MODE === "test" &&
+    hostname && /^[a-z0-9-]+\.vercel\.app$/i.test(hostname)
+  ) {
+    const previewOrigin = `https://${hostname.toLowerCase()}`;
+    if (new URL(request.url).origin === previewOrigin) return previewOrigin;
+  }
+  return appBaseUrl();
+}
+
 let stripeClient: Stripe | null = null;
 
 export function getStripe() {

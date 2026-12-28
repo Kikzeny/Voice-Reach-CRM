@@ -15,10 +15,11 @@ assert.equal(evaluateCheckoutClaim({ ...claim, boundOwnerId: "user_a" }).ok, tru
 assert.equal(billingForSettingsWrite(undefined, 0).subscriptionStatus, "none");
 const saved = billingForSettingsWrite(undefined, 7);
 assert.deepEqual(billingForSettingsWrite(saved, 0), { ...saved, voiceMinutesUsed: 0 });
-for (const status of ["paused", "past_due", "unpaid", "incomplete", "incomplete_expired", "canceled", undefined]) {
+for (const status of ["past_due", "unpaid", "incomplete", "incomplete_expired", "canceled", undefined]) {
   assert.equal(subscriptionStatus(status), "canceled");
 }
 assert.equal(subscriptionStatus("trialing"), "trialing");
+assert.equal(subscriptionStatus("paused"), "paused");
 assert.equal(subscriptionStatus("active"), "active");
 const session = { status: "complete", payment_status: "paid", mode: "subscription", subscription: { status: "active" } };
 assert.equal(checkoutIsEligible(session), true);
@@ -26,6 +27,7 @@ assert.equal(checkoutIsEligible({ ...session, payment_status: "unpaid" }), false
 assert.equal(checkoutIsEligible({ ...session, mode: "setup" }), false);
 assert.equal(checkoutIsEligible({ ...session, subscription: null }), false);
 assert.equal(checkoutIsEligible({ ...session, subscription: { status: "canceled" } }), false);
+assert.equal(checkoutIsEligible({ ...session, subscription: { status: "paused" } }), false);
 assert.equal(checkoutIsEligible({ ...session, payment_status: "no_payment_required", subscription: { status: "trialing" } }), true);
 assertAttachmentOwnership("user_a", "user_a/attachments/file.pdf");
 for (const path of ["user_b/attachments/file.pdf", "user_ab/attachments/file.pdf", "user_a/attachments/../secret", "user_a/attachments/%2e%2e", "user_a/attachments/", "user_a/other/file"]) {
