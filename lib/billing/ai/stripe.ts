@@ -76,6 +76,7 @@ export async function newAiCheckout(
   owner: string,
   planId: string,
   _requestId: string,
+  returnOrigin = appBaseUrl(),
 ) {
   await requireAiBilling();
   const plan = launchPlan(planId);
@@ -147,8 +148,8 @@ export async function newAiCheckout(
       payment_method_collection: "if_required",
       // Match CRM-only checkout: MyARI is the direct merchant, not Managed Payments.
       managed_payments: { enabled: false },
-      success_url: `${appBaseUrl()}/dashboard/settings?tab=billing&aiCheckout=success`,
-      cancel_url: `${appBaseUrl()}/dashboard/settings?tab=billing&aiCheckout=cancel`,
+      success_url: `${returnOrigin}/dashboard/settings?tab=billing&aiCheckout=success`,
+      cancel_url: `${returnOrigin}/dashboard/settings?tab=billing&aiCheckout=cancel`,
     },
     checkoutOptions,
   );

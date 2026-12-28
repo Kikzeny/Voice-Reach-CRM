@@ -416,6 +416,30 @@ test("subscriber usage reports actual 80%/100% states and excludes other subscri
     restore();
   }
 });
+test("Stripe test checkout returns to the verified deployment only from the same preview origin", () => {
+  const restore = env({
+    APP_BASE_URL: "https://checkout-qa.example.test",
+    VERCEL_ENV: "preview",
+    VERCEL_URL: "myari-isolated-example.vercel.app",
+    MYARI_AI_STRIPE_MODE: "test",
+  });
+  try {
+    const { aiCheckoutReturnOrigin } = fixture().load("lib/stripe/config.ts");
+    const preview = new Request("https://myari-isolated-example.vercel.app/api/billing/ai/checkout");
+    assert.equal(aiCheckoutReturnOrigin(preview), "https://myari-isolated-example.vercel.app");
+    assert.equal(aiCheckoutReturnOrigin(new Request("https://unrelated.example.test/", {
+      headers: { "X-Forwarded-Host": "myari-isolated-example.vercel.app" },
+    })), "https://checkout-qa.example.test");
+    process.env.MYARI_AI_STRIPE_MODE = "live";
+    assert.equal(aiCheckoutReturnOrigin(preview), "https://checkout-qa.example.test");
+    process.env.MYARI_AI_STRIPE_MODE = "test";
+    process.env.VERCEL_ENV = "production";
+    assert.equal(aiCheckoutReturnOrigin(preview), "https://checkout-qa.example.test");
+  } finally {
+    restore();
+  }
+});
+
 test("test-mode checkout verifies the exact price and never uses inline products or duplicate subscriptions", async () => {
   const f = setup(),
     restore = env({
@@ -439,9 +463,12 @@ test("test-mode checkout verifies the exact price and never uses inline products
   };
   try {
     const api = f.load("lib/billing/ai/stripe.ts");
-    await api.newAiCheckout(owner, "starter", id(31));
+    const returnOrigin = "https://myari-isolated-example.vercel.app";
+    await api.newAiCheckout(owner, "starter", id(31), returnOrigin);
     assert.equal(captured.data.line_items[0].price, "price_starter_ai");
     assert.equal(captured.data.line_items[0].price_data, undefined);
+    assert.equal(captured.data.success_url, `${returnOrigin}/dashboard/settings?tab=billing&aiCheckout=success`);
+    assert.equal(captured.data.cancel_url, `${returnOrigin}/dashboard/settings?tab=billing&aiCheckout=cancel`);
     assert.equal(
       captured.data.subscription_data.trial_settings.end_behavior
         .missing_payment_method,
