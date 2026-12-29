@@ -35,16 +35,16 @@ const mock = {
 const cache=new Map();
 function moduleFor(name){
   if(cache.has(name))return cache.get(name);
-  let module;
+  let vmModule;
   if(name in mock){
-    module=new vm.SyntheticModule(Object.keys(mock[name]),function(){
+    vmModule=new vm.SyntheticModule(Object.keys(mock[name]),function(){
       for(const [key,value] of Object.entries(mock[name]))this.setExport(key,value);
     },{context:ctx,identifier:name});
   }else{
     const path=name.startsWith("./")?"lib/legal/"+name.slice(2)+".ts":name;
-    module=new vm.SourceTextModule(stripTypeScriptTypes(readFileSync(path,"utf8")),{context:ctx,identifier:name});
+    vmModule=new vm.SourceTextModule(stripTypeScriptTypes(readFileSync(path,"utf8")),{context:ctx,identifier:name});
   }
-  cache.set(name,module);return module;
+  cache.set(name,vmModule);return vmModule;
 }
 async function load(name){
   const m=moduleFor(name);
