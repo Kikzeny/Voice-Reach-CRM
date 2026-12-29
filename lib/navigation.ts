@@ -11,6 +11,7 @@ export const dashboardNav: NavItem[] = [
   { label: "Campaigns", href: "/dashboard/campaigns", icon: "campaign" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "calendar_today" },
   { label: "Financing & Closing", href: "/dashboard/mortgage", icon: "calculate" },
+  { label: "Connect Cards", href: "/dashboard/connect-cards", icon: "card_giftcard" },
   { label: "Notes & Strategy", href: "/dashboard/notes", icon: "edit_note" },
   { label: "Tasks", href: "/dashboard/tasks", icon: "task_alt" },
   { label: "Voice Scripts", href: "/dashboard/voice-scripts", icon: "description" },
