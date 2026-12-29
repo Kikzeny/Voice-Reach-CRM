@@ -528,3 +528,63 @@ test("authenticated delivery events retain accurate lifecycle evidence and do no
   }
 });
 test('signed inbound SMS without required account/receiver mapping fails closed',async()=>{const f=fixture();f.seed();const old=process.env.TWILIO_AUTH_TOKEN;process.env.TWILIO_AUTH_TOKEN='synthetic';try{const raw={From:f.contact.phone,To:'+15555550999',Body:'STOP',MessageSid:'SM-1'};const url='https://qa.example.test/api/webhooks/twilio/sms';f.stubs['@/lib/webhooks/twilio-signature']={twilioWebhookPublicUrl:()=>url,validateTwilioSignature:()=>true};const route=f.load('app/api/webhooks/twilio/sms/route.ts');const response=await route.POST(new Request(url,{method:'POST',body:new URLSearchParams(raw)}));assert.equal(response.status,400);assert.equal(f.engagement.length,0);assert.equal(f.tables.contacts[0].dnc,false);}finally{if(old===undefined)delete process.env.TWILIO_AUTH_TOKEN;else process.env.TWILIO_AUTH_TOKEN=old;}});
+
+test("live launch checks the subscriber SMS sender before changing campaign state or scheduling", async () => {
+  const f = fixture();
+  f.seed();
+  const campaign = f.tables.campaigns[0];
+  campaign.provider = "live";
+  campaign.live_launched = false;
+  f.tables.campaign_steps[0].type = "sms";
+  f.tables.campaign_steps.push({ id: id(980), owner_id: "other-owner", campaign_id: campaign.id, type: "sms" });
+  let senderStatus = "setup_required";
+  let senderChecks = 0;
+  let schedulingCalls = 0;
+  f.stubs["@/lib/campaigns/library-server"] = { isRemovedCampaignDraft: async () => false };
+  f.stubs["@/lib/campaigns/link-voice"] = {};
+  f.stubs["@/lib/campaigns/enroll"] = { rebuildScheduledStepRuns: async () => { schedulingCalls++; } };
+  f.stubs["@/lib/billing/live-outbound"] = {
+    isLiveOutboundAllowed: () => true,
+    isLiveCampaignProvider: (provider) => provider !== "mock",
+  };
+  f.stubs["@/lib/messaging/isv/service"] = {
+    campaignSmsReadiness: async (checkedOwner) => {
+      assert.equal(checkedOwner, owner);
+      senderChecks++;
+      if (!senderStatus) throw Error("Synthetic sender unavailable");
+      return senderStatus;
+    },
+  };
+  const { PATCH } = f.load("app/api/campaigns/[campaignId]/route.ts");
+  const patch = (body) => PATCH(new Request("https://qa.example.test/campaign", {
+    method: "PATCH", body: JSON.stringify(body),
+  }), { params: Promise.resolve({ campaignId: campaign.id }) });
+
+  for (const [readiness, code, status] of [
+    ["setup_required", "campaign_sms_sender_required", 409],
+    ["disabled", "campaign_sms_disabled", 409],
+    [null, "campaign_sms_check_unavailable", 503],
+  ]) {
+    senderStatus = readiness;
+    const response = await patch({ liveLaunched: true });
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).code, code);
+    assert.equal(campaign.live_launched, false);
+    assert.equal(schedulingCalls, 0);
+  }
+  assert.equal((await patch({ liveLaunched: false })).status, 200);
+  assert.equal(senderChecks, 3);
+
+  senderStatus = "ready";
+  assert.equal((await patch({ liveLaunched: true })).status, 200);
+  assert.equal(campaign.live_launched, true);
+  assert.equal(schedulingCalls, 1);
+  assert.equal(senderChecks, 4);
+
+  f.tables.campaign_steps[0].type = "email";
+  senderStatus = "setup_required";
+  assert.equal((await patch({ liveLaunched: true })).status, 200);
+  assert.equal(schedulingCalls, 2);
+  assert.equal(senderChecks, 4);
+});
+
