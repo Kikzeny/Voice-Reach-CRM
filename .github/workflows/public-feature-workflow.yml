@@ -33,6 +33,7 @@ jobs:
           done
           NODE_PATH=/tmp/home-ui-tools/node_modules node scripts/homepage-workflow-browser.test.cjs
           NODE_PATH=/tmp/home-ui-tools/node_modules node scripts/luxury-public-browser.test.cjs
+          NODE_PATH=/tmp/home-ui-tools/node_modules node scripts/connect-cards-browser.test.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
