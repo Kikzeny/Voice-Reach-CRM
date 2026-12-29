@@ -139,8 +139,14 @@ jobs:
           };
           assert.equal(before.length,100);assert.equal(after.length,100);
           for(const a of after){const b=before.find(b=>b.slug===a.slug&&b.width===a.width);assert.ok(b);
-          for(const region of ["hero","title"])for(const key of ["x","y","width","height"])assert.ok(Math.abs(a[region][key]-b[region][key])<=1,a.slug+" "+a.width+" "+region+" "+key);
           const correction = copyCorrections[a.slug];
+          for (const region of ["hero", "title"]) {
+            for (const key of ["x", "y", "width", "height"]) {
+              // The specified intro edits can wrap differently. Keep other geometry exact.
+              const tolerance = correction && region === "hero" && key === "height" ? 64 : 1;
+              assert.ok(Math.abs(a[region][key] - b[region][key]) <= tolerance, a.slug + " " + a.width + " " + region + " " + key);
+            }
+          }
           if (correction) {
             const [oldIntro, newIntro] = correction.hero;
             assert.ok(b.copy.includes(oldIntro), a.slug + " reference intro");
@@ -151,5 +157,5 @@ jobs:
           }
           const photo=s=>new URL(s,"http://localhost").searchParams.get("url")||s;
           assert.equal(photo(a.photo),photo(b.photo));}
-          console.log("PASS: 100 feature-page layouts retain Production geometry and original photographs. Four specified pages have updated availability copy.");
+          console.log("PASS: 100 feature-page layouts retain Production geometry and original photographs. Exact availability edits may reflow the hero introduction on four pages.");
           NODE
