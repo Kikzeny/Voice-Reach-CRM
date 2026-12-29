@@ -8,6 +8,7 @@ type ContactQuickActionsProps = {
   email?: string | null;
   phone?: string | null;
   contactName?: string;
+  smsBlocked?: boolean;
   className?: string;
 };
 
@@ -15,10 +16,11 @@ export function ContactQuickActions({
   email,
   phone,
   contactName,
+  smsBlocked = false,
   className,
 }: ContactQuickActionsProps) {
   const telUri = phoneToTelUri(phone);
-  const smsUri = telUri ? `sms:${telUri}` : null;
+  const smsUri = !smsBlocked && telUri ? `sms:${telUri}` : null;
   const mailto = email?.trim()
     ? `mailto:${email.trim()}?subject=${encodeURIComponent(`Following up - ${contactName ?? "MyARI"}`)}`
     : null;
@@ -50,7 +52,7 @@ export function ContactQuickActions({
       ) : (
         <span className="inline-flex items-center gap-2 rounded-full border border-outline-variant/30 px-5 py-2.5 text-[14px] text-taupe opacity-60">
           <Icon name="sms" className="text-[18px]" />
-          No phone
+          {smsBlocked ? "Text blocked" : "No phone"}
         </span>
       )}
       {mailto ? (
