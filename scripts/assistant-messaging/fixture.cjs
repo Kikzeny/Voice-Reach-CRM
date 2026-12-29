@@ -44,7 +44,16 @@ function setup() {
     f.tables[t] = [];
   // Approved synthetic subaccount, never a real provider identity. DB authorization is tested separately with PostgreSQL.
   const crypto=f.load("lib/messaging/isv/credentials.ts");
-  f.tables.isv_sms_assignments=[{id:id(800),owner_id:owner,business_id:id(801),account_sid:VALUES.TWILIO_ACCOUNT_SID,from_number:VALUES.TWILIO_FROM_NUMBER,messaging_service_sid:"MG"+"c".repeat(32),active:true}];
+  f.tables.isv_sms_assignments = [{
+    id: id(800),
+    owner_id: owner,
+    business_id: id(801),
+    account_sid: VALUES.TWILIO_ACCOUNT_SID,
+    from_number: VALUES.TWILIO_FROM_NUMBER,
+    messaging_service_sid: "MG" + "c".repeat(32),
+    approved_purpose: "marketing",
+    active: true,
+  }];
   f.tables.isv_provider_credentials=[{owner_id:owner,account_sid:VALUES.TWILIO_ACCOUNT_SID,envelope:crypto.sealCredential(VALUES.TWILIO_AUTH_TOKEN,{owner,accountSid:VALUES.TWILIO_ACCOUNT_SID},"test",syntheticIsvKey)}];
   f.tables.isv_sms_dispatches=[];
   const db=f.stubs["@/lib/supabaseAdmin"].supabaseAdmin,originalRpc=db.rpc.bind(db),claimed=new Set();
