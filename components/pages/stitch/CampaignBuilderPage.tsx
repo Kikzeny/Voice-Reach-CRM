@@ -484,7 +484,7 @@ export function CampaignBuilderPage({ newsletterMode = false }: { newsletterMode
         ? { label: "Draft saved", className: "bg-champagne text-taupe" }
         : null;
 
-  const liveCampaignHref = draft.versions.length
+  const liveCampaignHref = campaignStatus === "queued" || draft.versions.length > 0
     ? `/dashboard/campaigns/${dbCampaignId ?? newDraftId}`
     : null;
 
@@ -771,7 +771,7 @@ export function CampaignBuilderPage({ newsletterMode = false }: { newsletterMode
                   href={liveCampaignHref}
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-gold/40 bg-rose-gold/10 px-6 py-2.5 text-[14px] font-medium text-rose-gold-deep transition-colors hover:bg-rose-gold/20"
                 >
-                  Open campaign
+                  {campaignStatus === "queued" ? "Open campaign to launch" : "Open campaign"}
                   <Icon name="arrow_forward" className="text-[18px]" />
                 </Link>
               ) : null}
@@ -801,7 +801,11 @@ export function CampaignBuilderPage({ newsletterMode = false }: { newsletterMode
               ))}
             </ul>
             <button type="button" className="cl-button" onClick={() => setPreviewOpen(true)}>Preview personalized messages</button>
-            <button type="button" className="cl-button cl-primary" onClick={() => setActivateOpen(true)} disabled={!campaign.steps.length || activating || campaignStatus === "queued" || reviewBlocked}>Review &amp; activate</button>
+            {campaignStatus === "queued" && liveCampaignHref ? (
+              <Link className="cl-button cl-primary" href={liveCampaignHref}>Open campaign to launch</Link>
+            ) : (
+              <button type="button" className="cl-button cl-primary" onClick={() => setActivateOpen(true)} disabled={!campaign.steps.length || activating || reviewBlocked}>Review &amp; activate</button>
+            )}
           </section>
         )}
         {(wizard === null || wizard === 2) &&
