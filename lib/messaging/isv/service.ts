@@ -236,6 +236,37 @@ export async function finishSms(
       "Delivery outcome could not be persisted. Do not retry automatically.",
     );
 }
+function hasCurrentCarrierApproval(assignment: Assignment): boolean {
+  const verifiedAt = Date.parse(assignment.verified_at ?? "");
+  const now = Date.now();
+  return (
+    assignment.registration_status === "approved" &&
+    assignment.verification_source === "twilio_api" &&
+    verifiedAt <= now &&
+    verifiedAt > now - 86_400_000 &&
+    assignment.number_associated &&
+    !!assignment.provider_evidence_reference
+  );
+}
+
+export async function campaignSmsReadiness(owner: string): Promise<"ready" | "disabled" | "setup_required"> {
+  if (process.env.MANAGED_SMS_PILOT_ENABLED !== "true") return "disabled";
+
+  const sender = await assignmentForOwner(owner);
+  if (
+    !sender ||
+    sender.owner_id !== owner ||
+    sender.approved_purpose !== "marketing" ||
+    !sender.messaging_service_sid ||
+    normalizeE164(sender.from_number) === customerCareSender.number ||
+    !sender.messaging_enabled ||
+    !hasCurrentCarrierApproval(sender)
+  ) return "setup_required";
+
+  await resolveCredential(owner, sender.account_sid);
+  return "ready";
+}
+
 export async function registrationSnapshot(owner: string, eligible = false) {
   const a = await assignmentForOwner(owner);
   if (!a) {
@@ -253,16 +284,7 @@ export async function registrationSnapshot(owner: string, eligible = false) {
         }
       : { state: "required", label: "Registration required", number: null };
   }
-  const fresh =
-    !!a.verified_at &&
-    Date.parse(a.verified_at) <= Date.now() &&
-    Date.parse(a.verified_at) > Date.now() - 86400000;
-  const approved =
-    a.registration_status === "approved" &&
-    a.verification_source === "twilio_api" &&
-    fresh &&
-    a.number_associated &&
-    !!a.provider_evidence_reference;
+  const approved = hasCurrentCarrierApproval(a);
   let tollfreeReady = true;
   if (isTollfree(a)) { try { assertOwnerTollfree(a); } catch { tollfreeReady = false; } }
   const enabled =

@@ -74,6 +74,28 @@ const { fixture } = require("./campaign-audit/harness.cjs");
     return { error: { message: "unsupported" } };
   };
   const service = f.load("lib/messaging/isv/service.ts");
+  const carrierApproved = {
+    registration_status: "approved",
+    verification_source: "twilio_api",
+    verified_at: new Date().toISOString(),
+    number_associated: true,
+    provider_evidence_reference: "synthetic approval evidence",
+    messaging_enabled: true,
+    approved_purpose: "marketing",
+  };
+  const approvedAssignment = { ...assignment, ...carrierApproved };
+  f.tables.isv_sms_assignments[0] = approvedAssignment;
+  assert.equal(await service.campaignSmsReadiness(owner), "ready");
+  assert.equal(await service.campaignSmsReadiness("other"), "setup_required");
+  approvedAssignment.approved_purpose = "service";
+  assert.equal(await service.campaignSmsReadiness(owner), "setup_required");
+  approvedAssignment.approved_purpose = "marketing";
+  approvedAssignment.verified_at = "2026-01-01T00:00:00.000Z";
+  assert.equal(await service.campaignSmsReadiness(owner), "setup_required");
+  process.env.MANAGED_SMS_PILOT_ENABLED = "false";
+  assert.equal(await service.campaignSmsReadiness(owner), "disabled");
+  process.env.MANAGED_SMS_PILOT_ENABLED = "true";
+  f.tables.isv_sms_assignments[0] = assignment;
   ok((await service.resolveCredential(owner, account)) === "synthetic-token");
   await rejects(() => service.resolveCredential("other", account));
   await rejects(() => service.resolveCredential(owner, otherAccount));
