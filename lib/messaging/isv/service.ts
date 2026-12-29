@@ -182,6 +182,13 @@ export async function prepareSms(request: SendRequest) {
       if (checked.assignment.id !== assignment.id) throw Error("Sender changed during authorization.");
     }
   }
+  const reply = replyEvidence(request);
+  // General campaign/automation SMS is marketing by default for ordinary
+  // subscribers. Service-only sender consent never authorizes campaign sends.
+  // A service reply is separately bound by the contact-thread approval path.
+  if (request.ownerId !== OWNER_SMS_OWNER_ID && !reply &&
+      assignment.approved_purpose !== "marketing")
+    throw Error("Campaign SMS requires a marketing-approved sender and matching contact consent.");
   // Resolve before claiming so unavailable keys do not strand authorized operations.
   const token = await resolveCredential(
     request.ownerId,
@@ -201,7 +208,6 @@ export async function prepareSms(request: SendRequest) {
       request.body || "",
     ]),
   );
-  const reply = replyEvidence(request);
   if (reply && (assignment.id !== reply.assignment || request.ownerId === OWNER_SMS_OWNER_ID ||
       assignment.approved_purpose !== "service" || isTollfree(assignment) ||
       process.env.DELIVERY_EVIDENCE_ENABLED !== "true" || !process.env.APP_BASE_URL?.startsWith("https://")))

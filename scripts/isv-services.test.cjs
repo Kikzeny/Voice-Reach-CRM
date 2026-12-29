@@ -37,6 +37,7 @@ const { fixture } = require("./campaign-audit/harness.cjs");
     from_number: "+14075550199",
     messaging_service_sid: "MG" + "c".repeat(32),
     active: true,
+    approved_purpose: "marketing",
   };
   f.tables.isv_sms_assignments = [assignment];
   f.tables.isv_provider_credentials = [
@@ -102,6 +103,13 @@ const { fixture } = require("./campaign-audit/harness.cjs");
   await rejects(() => service.prepareSms(req));
   ok(claimed === 0);
   process.env.ALLOW_LIVE_OUTBOUND = "true";
+  assignment.approved_purpose = "service";
+  await assert.rejects(() => service.prepareSms(req), /marketing-approved sender/);
+  ok(claimed === 0);
+  assignment.approved_purpose = "unknown";
+  await assert.rejects(() => service.prepareSms(req), /marketing-approved sender/);
+  ok(claimed === 0);
+  assignment.approved_purpose = "marketing";
   ok((await service.prepareSms(req)).assignment.account_sid === account);
   await rejects(() => service.prepareSms(req));
   const hook = f.load("lib/messaging/isv/webhook.ts"),
