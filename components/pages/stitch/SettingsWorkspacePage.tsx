@@ -118,6 +118,16 @@ function SettingsSession() {
     window.setTimeout(() => setToast(null), 4000);
   };
 
+  function startGoogleCalendarAuthorization() {
+    const result = connectGoogleCalendar();
+    if (result.blocked) {
+      showToast(
+        "Open MyARI in Safari or Chrome, then connect Google Calendar.",
+        "error",
+      );
+    }
+  }
+
   const load = useCallback(async () => {
     const serial = ++loadSerial.current;
     setLoading(true);
@@ -922,6 +932,15 @@ function SettingsSession() {
                                 ? ` · ${formatRelativeTime(integration.lastSync)}`
                                 : ""}
                             </p>
+                            {integration.id === "google-calendar" && integration.connected ? (
+                              <button
+                                type="button"
+                                onClick={startGoogleCalendarAuthorization}
+                                className="mt-2 text-left text-[13px] font-medium text-rose-gold-deep underline underline-offset-2"
+                              >
+                                Reconnect Google Calendar
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                         {integration.id === "dotloop" &&
@@ -986,13 +1005,7 @@ function SettingsSession() {
                                 integration.id === "google-calendar" &&
                                 !integration.connected
                               ) {
-                                const result = connectGoogleCalendar();
-                                if (result.blocked) {
-                                  showToast(
-                                    "Open MyARI in Safari or Chrome, then connect Google Calendar.",
-                                    "error",
-                                  );
-                                }
+                                startGoogleCalendarAuthorization();
                                 return;
                               }
                               if (
