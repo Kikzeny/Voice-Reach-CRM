@@ -68,7 +68,7 @@ export function LandingPricing({
             )}
             <header>
               <h3>{plan.name}</h3>
-              <p>{plan.description}</p>
+              <p>{plan.id === "pro" ? "High-volume agent" : plan.description}</p>
             </header>
             <div className="approved-price">
               {SITE_OFFER.founding.active && (

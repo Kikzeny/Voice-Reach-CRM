@@ -108,9 +108,11 @@ export function DashboardSidebar({
               ? `${billing.planName} · $${billing.billedAmount ?? billing.monthlyPrice}/${billing.billingPeriod === "yearly" ? "yr" : "mo"}`
               : billing.subscriptionStatus === "trialing"
                 ? `${billing.planName} · free trial`
-                : "No active plan"}
+                : billing.subscriptionStatus === "paused" ? "Subscription paused" : "No active plan"}
           </p>
-          {internalAccess ? <Link href="/dashboard/settings/internal-access" className="block text-center text-sm underline">Usage & spending</Link> : <button
+          {internalAccess ? <Link href="/dashboard/settings/internal-access" className="block text-center text-sm underline">Usage & spending</Link> : billing.subscriptionStatus === "paused" ? (
+            <Link href="/dashboard/settings?tab=billing" onClick={onMobileClose} className="block text-center text-sm underline">Review billing</Link>
+          ) : <button
             type="button"
             onClick={() => {
               openUpgrade();

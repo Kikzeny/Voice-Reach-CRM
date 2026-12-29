@@ -96,8 +96,8 @@ export default function PricingPage() {
       <section className="approved-team landing-shell">
         <p>
           <strong>Need more room to grow?</strong> Team starts at $
-          {PLAN_OPTIONS.find((plan) => plan.id === "team")!.price}/month with 5
-          users and custom volume.
+          {PLAN_OPTIONS.find((plan) => plan.id === "team")!.price}/month.
+          Shared workspace access is in development.
         </p>
         <Link href="/contact">Discuss Team →</Link>
       </section>
