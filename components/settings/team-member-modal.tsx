@@ -9,7 +9,6 @@ type TeamMemberModalProps = {
   onClose: () => void;
   onUpdate: (member: TeamMember) => void;
   onRemove: (id: string) => void;
-  onResendInvite: (member: TeamMember) => void;
 };
 
 export function TeamMemberModal({
@@ -18,7 +17,6 @@ export function TeamMemberModal({
   onClose,
   onUpdate,
   onRemove,
-  onResendInvite,
 }: TeamMemberModalProps) {
   if (!member) return null;
 
@@ -42,7 +40,8 @@ export function TeamMemberModal({
       }
     >
       <div className="space-y-4">
-        <ModalField label="Role">
+        <p className="text-[13px] text-slate-text">Roster labels only. Shared-workspace invitations and sign-in permission changes are not available here.</p>
+        <ModalField label="Roster role">
           <select
             className={modalInputClass}
             value={member.role}
@@ -51,13 +50,13 @@ export function TeamMemberModal({
               onUpdate({ ...member, role: e.target.value as TeamMember["role"] })
             }
           >
-            <option value="owner">Workspace owner</option>
+            {isOwner ? <option value="owner">Workspace owner</option> : null}
             <option value="admin">Admin</option>
             <option value="billing">Billing manager</option>
             <option value="user">User</option>
           </select>
         </ModalField>
-        <ModalField label="Status">
+        <ModalField label="Roster status">
           <select
             className={modalInputClass}
             value={member.status}
@@ -71,27 +70,18 @@ export function TeamMemberModal({
             <option value="inactive">Inactive</option>
           </select>
         </ModalField>
-        {member.status === "pending" ? (
-          <button
-            type="button"
-            onClick={() => onResendInvite(member)}
-            className="text-[13px] font-medium text-rose-gold-deep hover:underline"
-          >
-            Resend invitation email
-          </button>
-        ) : null}
         {!isOwner ? (
           <button
             type="button"
             onClick={() => {
-              if (confirm(`Remove ${member.name} from the workspace?`)) {
+              if (confirm(`Remove ${member.name} from your roster?`)) {
                 onRemove(member.id);
                 onClose();
               }
             }}
             className="text-[13px] font-medium text-error hover:underline"
           >
-            Remove from workspace
+            Remove from roster
           </button>
         ) : null}
       </div>

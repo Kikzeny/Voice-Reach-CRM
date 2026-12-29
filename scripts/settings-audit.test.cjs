@@ -80,3 +80,21 @@ test('Stripe billing persists before profile completion without relaxing profile
  const read=await response.json();assert.equal(read.settings.profile.fullName,'Owned User');assert.equal(read.settings.billing.planId,'starter');assert.equal(read.settings.billing.planName,'Starter AI');assert.equal(read.settings.billing.monthlyPrice,65);assert.equal(read.settings.billing.subscriptionStatus,'trialing');
  const invalid=await route.POST(new Request('https://qa/settings',{method:'POST',body:JSON.stringify({settings})}),{});assert.equal(invalid.status,400);
 });
+
+test('roster controls never imply invitation delivery or real workspace access',()=>{
+ const read=require('node:fs').readFileSync;
+ const modal=read('components/settings/team-member-modal.tsx','utf8');
+ const invite=read('components/settings/invite-member-modal.tsx','utf8');
+ const page=read('components/pages/stitch/SettingsWorkspacePage.tsx','utf8');
+ assert.doesNotMatch(modal,/onResendInvite|Resend invitation email/);
+ assert.doesNotMatch(page,/onResendInvite|Invitation resent to/);
+ assert.match(modal,/Shared-workspace invitations and sign-in permission changes are not available here/);
+ assert.match(modal,/Roster role/);
+ assert.match(modal,/Roster status/);
+ assert.match(modal,/{isOwner \? <option value="owner">Workspace owner<\/option> : null}/);
+ assert.match(modal,/Remove from roster/);
+ assert.match(invite,/does not send an invitation or grant sign-in access/);
+ assert.match(invite,/Roster role/);
+ assert.match(page,/Roster roles and statuses do not grant or change access/);
+ assert.match(page,/Roster entry removed\. Sign-in access was not changed/);
+});
