@@ -1,0 +1,10 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {findings,inspectChanges}=require('./data-preservation-gate.cjs');
+test('additive migration allowed',()=>assert.deepEqual(findings('CREATE TABLE example (id uuid PRIMARY KEY); ALTER TABLE example ADD COLUMN title text;'),[]));
+test('delete, truncate and drop flagged',()=>{ for(const sql of ['DELETE FROM records;', 'TRUNCATE TABLE records;', 'DROP TABLE records;', 'ALTER TABLE records DROP COLUMN value;','DROP SCHEMA sample CASCADE;']) assert.ok(findings(sql).length,sql); });
+test('nested function destructive statement flagged',()=>assert.ok(findings('CREATE FUNCTION f() RETURNS void AS $$ BEGIN DELETE FROM records WHERE id = 1; END; $$ LANGUAGE plpgsql;').includes('DELETE')));
+test('comments between keywords cannot bypass guard',()=>assert.ok(findings('DELETE /* review */ FROM records;').includes('DELETE')));
+test('cascade and storage mutation prompt review',()=>{assert.ok(findings('REFERENCES parent(id) ON DELETE CASCADE').includes('cascade'));assert.ok(findings('UPDATE storage.objects SET name = name;').includes('storage mutation'));});
+test('historical migration edits/deletes blocked',()=>{let result=inspectChanges([['M','supabase/migrations/1.sql'],['D','supabase/migrations/2.sql'],['A','docs/readme.md']],()=>{throw Error('unexpected read')});assert.equal(result.length,2);});
+test('new migration checks and no-op',()=>{assert.equal(inspectChanges([['A','supabase/migrations/3.sql']],()=> 'ALTER TABLE example ADD COLUMN test text;').length,0);assert.equal(inspectChanges([['A','supabase/migrations/3.sql']],()=> 'DELETE FROM example;').length,1);assert.equal(inspectChanges([],()=>{throw Error('unexpected read')}).length,0);});
