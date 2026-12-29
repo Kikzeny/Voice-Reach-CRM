@@ -11,7 +11,7 @@ const esbuild = require("esbuild"),
   await esbuild.build({
     stdin: {
       contents:
-        'import React from "react";import{createRoot}from"react-dom/client";import{ManagedMessagingSetup}from"./components/messaging/managed-setup";import {SenderSelector} from "./components/messaging/sender-selector";import {ServiceOptIn} from "./components/messaging/service-opt-in";createRoot(document.getElementById("root")).render(location.pathname==="/sender"?<SenderSelector activeBrand={location.search.startsWith("?generic")?"Current workspace":"KikRealty Customer Care"}/>:location.pathname==="/b/sms/fixture"?<ServiceOptIn name="Fixture Homes" number="+14075550187" terms="/terms" privacy="/privacy" keyword="JOIN BBBBBBBBBBBB"/>:<ManagedMessagingSetup/>);',
+        'import React from "react";import{createRoot}from"react-dom/client";import{ManagedMessagingSetup}from"./components/messaging/managed-setup";import {SenderSelector} from "./components/messaging/sender-selector";import {ServiceOptIn} from "./components/messaging/service-opt-in";import{ConversationInbox}from"./components/activity/conversation-inbox";createRoot(document.getElementById("root")).render(location.pathname==="/inbox"?<ConversationInbox/>:location.pathname==="/sender"?<SenderSelector activeBrand={location.search.startsWith("?generic")?"Current workspace":"KikRealty Customer Care"}/>:location.pathname==="/b/sms/fixture"?<ServiceOptIn name="Fixture Homes" number="+14075550187" terms="/terms" privacy="/privacy" keyword="JOIN BBBBBBBBBBBB"/>:<ManagedMessagingSetup/>);',
       resolveDir: root,
       loader: "jsx",
     },
@@ -29,6 +29,7 @@ const esbuild = require("esbuild"),
     }}],
     bundle: true,
     outfile: out,
+    alias: { "next/link": path.join(root, "scripts/contacts-browser/link.jsx") },
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
   });
@@ -45,6 +46,22 @@ const esbuild = require("esbuild"),
     failSave = true,
     posts = 0,
     forbidden = 0;
+  const firstMessage = {
+    id: "fixture-first",
+    kind: "sms",
+    from_number: "+12025550123",
+    to_number: "+12025550145",
+    body: "Yes, Saturday works for a showing.",
+    status: "received",
+    classification: "Needs review",
+    received_at: "2026-12-29T17:00:00Z",
+  };
+  const messages = [firstMessage];
+  let inboxReads = 0;
+  const inboxCss = fs.readFileSync(
+    path.join(root, "components/activity/activity-center.css"),
+    "utf8",
+  );
   const server = http.createServer((req, res) => {
     if (req.url === "/app.js") {
       res.setHeader("Content-Type", "text/javascript");
@@ -52,7 +69,12 @@ const esbuild = require("esbuild"),
     }
     if (req.url === "/style.css") {
       res.setHeader("Content-Type", "text/css");
-      return res.end(css);
+      return res.end(css + inboxCss);
+    }
+    if (req.url === "/api/communications" && req.method === "GET") {
+      inboxReads++;
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ success: true, messages, outbound: [] }));
     }
     if(req.url==="/api/settings/brand-kit")return res.end(JSON.stringify({kit:{agentName:"Kit Agent",businessName:"Kit Homes"}}));
     if (req.url === "/api/messaging/setup") {
@@ -305,6 +327,47 @@ const esbuild = require("esbuild"),
     ok(await page.getByRole("link",{name:"Open text message"}).getAttribute("href")==="sms:+14075550187?body=JOIN%20BBBBBBBBBBBB");
     await checkbox.uncheck();
     ok(await page.locator("a[href^=sms]").count()===0 && posts===2);
+    const inboxContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await inboxContext.route("**/*", (route) => {
+      if (new URL(route.request().url()).origin !== origin) {
+        forbidden++;
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const inboxPage = await inboxContext.newPage();
+    await inboxPage.goto(origin + "/inbox");
+    const conversation = inboxPage.getByRole("button", {
+      name: /\+12025550123/,
+    });
+    await conversation.tap();
+    await inboxPage.getByText(firstMessage.body, { exact: true }).waitFor();
+    const search = inboxPage.getByRole("searchbox", { name: "Search conversations" });
+    await search.fill("12025550123");
+    const reply = "Please send the address.";
+    messages.push({
+      ...firstMessage,
+      id: "fixture-reply",
+      body: reply,
+      received_at: "2026-12-29T17:02:00Z",
+    });
+    ok((await inboxPage.getByText(reply, { exact: true }).count()) === 0);
+    await inboxPage.getByRole("button", { name: "Refresh conversations" }).tap();
+    await inboxPage.getByText(reply, { exact: true }).waitFor();
+    ok((await conversation.getAttribute("aria-pressed")) === "true");
+    ok((await search.inputValue()) === "12025550123");
+    ok(inboxReads === 2);
+    ok(
+      await inboxPage.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+    await inboxContext.close();
+    console.log("PASS mobile conversation inbox refresh at 390px; one request and selected conversation preserved.");
     ok(forbidden === 0);
     ok(!Object.keys(saved.setup).some((k) => /key|token|sid|ownerId/i.test(k)));
     const result = {
@@ -328,4 +391,5 @@ const esbuild = require("esbuild"),
   console.error(e);
   process.exitCode = 1;
 });
+
 
