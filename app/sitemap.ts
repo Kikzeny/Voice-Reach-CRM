@@ -1,3 +1,5 @@
+import { acceleratorConfig } from "@/lib/marketing/accelerator/config";
+import { ACCELERATOR_PATH } from "@/lib/marketing/accelerator/shared";
 import { RESOURCE_ARTICLES } from "@/lib/seo/resource-articles";
 import type { MetadataRoute } from "next";
 import { INDEXABLE_PATHS, SITE_URL } from "@/lib/seo/site";
@@ -25,7 +27,8 @@ function sitemapPriority(path: string): number {
 export default function sitemap(): MetadataRoute.Sitemap {
   const modified = new Map<string, string>(Object.values(RESOURCE_ARTICLES).map(a => [a.path, a.updatedAt ?? a.publishedAt]));
 
-  return INDEXABLE_PATHS.map((path) => ({
+  const paths = [...INDEXABLE_PATHS, ...(acceleratorConfig()?.production ? [ACCELERATOR_PATH] : [])];
+  return paths.map((path) => ({
     url: path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`,
     lastModified: modified.get(path),
     changeFrequency:
@@ -35,3 +38,4 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: sitemapPriority(path),
   }));
 }
+

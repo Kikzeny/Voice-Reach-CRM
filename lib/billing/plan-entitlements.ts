@@ -24,7 +24,7 @@ export const PLAN_ENTITLEMENTS: Record<
   },
   growth: {
     campaigns:
-      "Full campaign builder with multi-step SMS, email, and ringless voicemail sequences plus newsletter-style sends.",
+      "Build multi-step SMS, email, and ringless voicemail sequences and draft newsletters. Sending requires provider setup, available usage and consent.",
     sms: "750 SMS included per month. Sending pauses at the limit; upgrade or wait until next month.",
     rvm: "250 ringless voicemail drops included per month. Sending pauses at the limit; upgrade or wait until next month.",
     email: "1,000 emails included per month for sequences and updates.",
@@ -33,24 +33,24 @@ export const PLAN_ENTITLEMENTS: Record<
   },
   pro: {
     campaigns:
-      "Everything in Growth with higher included messaging volume and advanced automation rules.",
+      "Growth campaign tools with higher included messaging volume where providers are configured.",
     sms: "2,000 SMS included per month. Sending pauses at the limit; upgrade or wait until next month.",
     rvm: "1,000 ringless voicemail drops included per month. Sending pauses at the limit; upgrade or wait until next month.",
     email: "5,000 emails included per month.",
     automation:
-      "Advanced automation rules (triggers from pipeline stage and contact events) plus multi-step campaigns.",
+      "Multi-step campaigns and supported contact-event rules. Pipeline-stage and milestone triggers are in development.",
     scoring:
       "Engagement scoring surfaces contacts with recent replies, opens, or activity so you know who to call next.",
   },
   team: {
     campaigns:
-      "Everything in Pro with pooled messaging and shared workflows for brokerages.",
-    sms: "Custom pooled SMS volume by team size.",
-    rvm: "Custom pooled RVM volume by team size.",
+      "Contact us about custom messaging volume. Shared workspace access is in development.",
+    sms: "Custom SMS volume by quote.",
+    rvm: "Custom ringless voicemail volume by quote.",
     email: "10,000+ emails included (custom volume available).",
     automation:
-      "Shared automation rules, admin reporting, and team onboarding.",
-    scoring: "Team-level engagement signals and reporting.",
+      "Shared rules and admin reporting depend on shared workspace access.",
+    scoring: "Contact us about reporting needs for your team.",
   },
 };
 
