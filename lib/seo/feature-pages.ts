@@ -150,7 +150,7 @@ const CORE_FEATURE_PAGES = {
     h1: "Conversations That Start Faster",
     eyebrow: "SMS automation",
     intro:
-      "Text is the fastest way to reach modern buyers and sellers. MyARI automates SMS follow-up so you respond in minutes - not hours - with compliance-aware controls for responsible outreach.",
+      "Prepare SMS follow-up in MyARI. Live texting requires an approved sender, an enabled workspace, and consent for the message you plan to send.",
     availability:
       "Self-service subscriber sender setup is in testing. Live texting requires a separately approved sender, an enabled workspace and valid consent for the intended purpose.",
     sections: [
@@ -180,7 +180,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Timely SMS", body: "Check timing and eligibility before any send." },
       { title: "Drip sequences", body: "Multi-message nurture over days or weeks." },
-      { title: "Two-way texting", body: "Replies logged on the contact record." },
+      { title: "Incoming replies", body: "Log replies when your sender is routed to MyARI." },
       { title: "Usage controls", body: "Trial caps and plan allotments for safe testing." },
     ],
     relatedProductHref: "/realtor-lead-follow-up",
@@ -240,7 +240,7 @@ const CORE_FEATURE_PAGES = {
     h1: "Pipeline Management That Shows Who Needs You",
     eyebrow: "Pipeline",
     intro:
-      "See every lead's stage at a glance. Move contacts through your sales pipeline as they respond, schedule showings, or go under contract - with tasks and automation at every step.",
+      "See each lead’s stage at a glance. Move contacts through your pipeline and use tasks to track the next step as deals progress.",
     sections: [
       {
         h2: "Visual pipeline for real estate",
@@ -255,9 +255,9 @@ const CORE_FEATURE_PAGES = {
         ],
       },
       {
-        h2: "Automation at every stage",
+        h2: "Plan follow-up at each stage",
         paragraphs: [
-          "Trigger follow-up campaigns when a lead enters a stage. New inquiry? Start your speed-to-lead sequence. Gone quiet for 30 days? Reactivation campaign. Pipeline and automation work together.",
+          "Use the pipeline to decide who needs follow-up. Choose eligible contacts and enroll them in a campaign after reviewing their consent. Stage-triggered enrollment is in development.",
         ],
       },
       {
@@ -270,7 +270,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Stage-based workflow", body: "Pipeline stages designed for real estate." },
       { title: "Task reminders", body: "Never miss a follow-up call or showing." },
-      { title: "Campaign triggers", body: "Automate outreach when stages change." },
+      { title: "Campaign follow-up", body: "Choose contacts to enroll in a reviewed sequence." },
       { title: "Source tracking", body: "See which lead sources fill your pipeline." },
     ],
     relatedProductHref: "/real-estate-crm",

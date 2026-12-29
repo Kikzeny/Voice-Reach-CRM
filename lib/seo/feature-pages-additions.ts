@@ -371,30 +371,30 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automation Workflows & Rules for Real Estate",
     description:
-      "Configure automation rules in MyARI to trigger follow-up actions based on lead behavior, pipeline stage, and timing.",
+      "Build scheduled follow-up sequences in MyARI and review which workflow triggers are available.",
     h1: "Automation Rules Beyond Basic Sequences",
     eyebrow: "Automation workflows",
     intro:
-      "Campaigns handle scheduled outreach. Automation workflows add rules - when a lead moves stages, goes quiet, or hits a milestone, MyARI can trigger the next action automatically.",
+      "Use campaigns to schedule follow-up and review who can receive it. Pipeline-stage and milestone triggers are in development.",
     sections: [
       {
-        h2: "Rules that match your process",
+        h2: "Plan follow-up around your leads",
         paragraphs: [
-          "Define workflows that reflect how you actually sell - nurture paths for cold leads, accelerated sequences for hot portal inquiries, and re-engagement when someone stalls.",
+          "Prepare different sequences for new inquiries, active buyers, and leads who are ready for a check-in.",
         ],
       },
       {
-        h2: "Less manual babysitting",
+        h2: "Review recipients and timing",
         paragraphs: [
-          "Set the logic once and let MyARI enforce consistency across your pipeline - so every lead gets the same high standard of follow-up even when you're slammed.",
+          "Choose when each step should run and review recipients before enrolling them. Delivery depends on sender setup, usage, and consent.",
         ],
       },
     ],
     highlights: [
-      { title: "Workflow rules", body: "Trigger actions from lead behavior." },
-      { title: "Stage-based logic", body: "Different paths for different pipeline stages." },
-      { title: "Consistent execution", body: "Same process for every lead." },
-      { title: "Pairs with campaigns", body: "Rules and sequences work together." },
+      { title: "Campaign steps", body: "Set up the outreach you want to review." },
+      { title: "Pipeline triggers", body: "Stage-change and milestone triggers are in development." },
+      { title: "Timing", body: "Set a schedule for each campaign step." },
+      { title: "Campaign builder", body: "Review your steps before you enroll contacts." },
     ],
     relatedProductHref: "/features/campaign-builder",
     relatedProductLabel: "campaign builder",
@@ -405,30 +405,30 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Integrations",
     title: "Dotloop Integration for Real Estate Transactions",
     description:
-      "Connect Dotloop to MyARI to align transaction workflows with your CRM pipeline - OAuth secure connection from Settings.",
+      "Open Dotloop from MyARI Workspace Settings to manage transactions and documents in Dotloop.",
     h1: "Dotloop Connected to Your CRM",
     eyebrow: "Dotloop integration",
     intro:
-      "Leads live in MyARI; transactions live in Dotloop. Connect your Dotloop account from Settings so transaction and contact workflows stay aligned as deals move from nurture to under contract.",
+      "Manage leads in MyARI and open Dotloop from Workspace Settings to work on transactions, forms, and documents.",
     sections: [
       {
-        h2: "Secure OAuth connection",
+        h2: "Connect from Workspace Settings",
         paragraphs: [
-          "Agents connect their own Dotloop account from Workspace Settings - no shared passwords, revocable access, and tokens stored securely per user.",
+          "Use Workspace Settings to connect your Dotloop account. Once connected, you can open Dotloop from the same screen.",
         ],
       },
       {
-        h2: "CRM + transactions in one workflow",
+        h2: "Where to manage transactions",
         paragraphs: [
-          "MyARI focuses on lead follow-up and pipeline; Dotloop remains the system of record for loops and documents. The integration bridges prospecting and closing without duplicate data entry.",
+          "Use MyARI for leads, follow-up, and pipeline tasks. Manage loops, transaction status, and documents in Dotloop.",
         ],
       },
     ],
     highlights: [
-      { title: "OAuth connect", body: "One-click setup from Settings." },
+      { title: "Account connection", body: "Connect from Workspace Settings." },
       { title: "Per-agent auth", body: "Each user connects their Dotloop account." },
-      { title: "Pipeline alignment", body: "Lead context meets transaction stage." },
-      { title: "Revocable access", body: "Disconnect anytime from Settings." },
+      { title: "Dotloop access", body: "Open Dotloop to review transaction activity." },
+      { title: "Workspace connection", body: "Disconnect the account from MyARI Settings." },
     ],
     relatedProductHref: "/real-estate-crm",
     relatedProductLabel: "real estate CRM",
