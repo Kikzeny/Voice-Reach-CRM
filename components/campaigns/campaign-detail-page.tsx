@@ -324,9 +324,9 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
         showToast("Switch to Live before launching.", "error");
         return;
       }
-      const count = data?.counts.eligible || data?.counts.total || 0;
+      const count = data?.counts.eligible ?? 0;
       const ok = window.confirm(
-        `Launch this LIVE campaign?\n\nThe auto-scheduler will start delivering due steps to real phones (up to ${count} recipient${count === 1 ? "" : "s"}). You can Pause anytime to stop new deliveries.`,
+        `Launch this live campaign?\n\n${count} eligible recipient${count === 1 ? "" : "s"} currently selected. MyARI will send each eligible step when it is due. Pause the campaign to stop future sends.`,
       );
       if (!ok) return;
     } else {

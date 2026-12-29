@@ -29,10 +29,11 @@ export function ConversationInbox() {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [selected, setSelected] = useState(""),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [refreshCount, setRefreshCount] = useState(0);
   useEffect(() => {
     let live = true;
-    void fetch("/api/communications")
+    void fetch("/api/communications", { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw Error();
@@ -53,7 +54,7 @@ export function ConversationInbox() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [refreshCount]);
   const people = [
     ...new Set(
       messages
@@ -85,6 +86,17 @@ export function ConversationInbox() {
     <section className="ac-conversation">
       <aside>
         <h2>Conversation inbox</h2>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            setError("");
+            setLoading(true);
+            setRefreshCount((count) => count + 1);
+          }}
+        >
+          Refresh conversations
+        </button>
         <input
           aria-label="Search conversations"
           placeholder="Search numbers or messages…"
