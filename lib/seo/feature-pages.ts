@@ -150,7 +150,7 @@ const CORE_FEATURE_PAGES = {
     h1: "Conversations That Start Faster",
     eyebrow: "SMS automation",
     intro:
-      "Text is the fastest way to reach modern buyers and sellers. MyARI automates SMS follow-up so you respond in minutes - not hours - with compliance-aware controls for responsible outreach.",
+      "Prepare SMS follow-up in MyARI. Live texting requires an approved sender, an enabled workspace, and consent for the message you plan to send.",
     availability:
       "Self-service subscriber sender setup is in testing. Live texting requires a separately approved sender, an enabled workspace and valid consent for the intended purpose.",
     sections: [
@@ -180,7 +180,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Timely SMS", body: "Check timing and eligibility before any send." },
       { title: "Drip sequences", body: "Multi-message nurture over days or weeks." },
-      { title: "Two-way texting", body: "Replies logged on the contact record." },
+      { title: "Incoming replies", body: "Log replies when your sender is routed to MyARI." },
       { title: "Usage controls", body: "Trial caps and plan allotments for safe testing." },
     ],
     relatedProductHref: "/realtor-lead-follow-up",
@@ -192,25 +192,27 @@ const CORE_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automated Email Follow-Up for Real Estate",
     description:
-      "Automate real estate email follow-up with MyARI - nurture sequences, market updates, and re-engagement emails tied to your CRM pipeline.",
+      "Plan scheduled email follow-up in MyARI for market updates, nurture, and re-engagement.",
     h1: "Relationships Worth Nurturing",
     eyebrow: "Email automation",
     intro:
-      "Some leads need more than a text. MyARI email automation delivers thoughtful nurture sequences, market touches, and re-engagement emails on schedule.",
+      "Draft and schedule email steps for market updates, nurture, and re-engagement. Sending requires a configured sender and an enabled workspace.",
+    availability:
+      "Email delivery depends on the workspace’s sender setup, plan limits, and recipient eligibility.",
     sections: [
       {
         h2: "Email where it works best",
         paragraphs: [
-          "Email excels for longer-form nurture - market reports, neighborhood updates, and check-ins that build trust over weeks. MyARI automates these touches so they happen consistently.",
+          "Use email steps for market reports, neighborhood updates, and check-ins. Set the timing as you build your sequence.",
         ],
       },
       {
-        h2: "Sequences tied to your pipeline",
+        h2: "Email steps in your campaigns",
         paragraphs: ["Email steps integrate with SMS and RVM in multi-channel campaigns."],
         bullets: [
           "Automated drip sequences on a schedule you set",
           "Personalized templates with contact merge fields",
-          "Send and reply logging on contact records",
+          "Recorded send activity when the email provider reports it",
           "Combine with SMS and voicemail in one workflow",
         ],
       },
@@ -224,7 +226,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Drip campaigns", body: "Scheduled email sequences over any timeframe." },
       { title: "Template library", body: "Reusable emails for nurture and reactivation." },
-      { title: "CRM integration", body: "Every send logged on the contact timeline." },
+      { title: "CRM activity", body: "Review recorded email activity and available delivery status." },
       { title: "Multi-channel", body: "Mix email with SMS and RVM in one sequence." },
     ],
     relatedProductHref: "/lead-follow-up",
@@ -240,7 +242,7 @@ const CORE_FEATURE_PAGES = {
     h1: "Pipeline Management That Shows Who Needs You",
     eyebrow: "Pipeline",
     intro:
-      "See every lead's stage at a glance. Move contacts through your sales pipeline as they respond, schedule showings, or go under contract - with tasks and automation at every step.",
+      "See each lead’s stage at a glance. Move contacts through your pipeline and use tasks to track the next step as deals progress.",
     sections: [
       {
         h2: "Visual pipeline for real estate",
@@ -255,9 +257,9 @@ const CORE_FEATURE_PAGES = {
         ],
       },
       {
-        h2: "Automation at every stage",
+        h2: "Plan follow-up at each stage",
         paragraphs: [
-          "Trigger follow-up campaigns when a lead enters a stage. New inquiry? Start your speed-to-lead sequence. Gone quiet for 30 days? Reactivation campaign. Pipeline and automation work together.",
+          "Use the pipeline to decide who needs follow-up. Choose eligible contacts and enroll them in a campaign after reviewing their consent. Stage-triggered enrollment is in development.",
         ],
       },
       {
@@ -270,7 +272,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Stage-based workflow", body: "Pipeline stages designed for real estate." },
       { title: "Task reminders", body: "Never miss a follow-up call or showing." },
-      { title: "Campaign triggers", body: "Automate outreach when stages change." },
+      { title: "Campaign follow-up", body: "Choose contacts to enroll in a reviewed sequence." },
       { title: "Source tracking", body: "See which lead sources fill your pipeline." },
     ],
     relatedProductHref: "/real-estate-crm",

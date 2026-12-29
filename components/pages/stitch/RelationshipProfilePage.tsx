@@ -144,6 +144,7 @@ function OwnedRelationshipProfile({ contactId }: RelationshipProfilePageProps) {
             <ContactQuickActions
               email={profile.email}
               phone={profile.phone}
+              smsBlocked={consentStatus === "blocked"}
               contactName={`${profile.firstName} ${profile.lastName}`}
               className="mt-5"
             />

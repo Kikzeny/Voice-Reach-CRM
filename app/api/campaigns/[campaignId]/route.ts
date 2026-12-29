@@ -12,6 +12,7 @@ import {
 } from "@/lib/billing/live-outbound";
 import { linkVoiceAssetToCampaign } from "@/lib/campaigns/link-voice";
 import { isUuid } from "@/lib/contacts/is-uuid";
+import { campaignSmsReadiness } from "@/lib/messaging/isv/service";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
 
@@ -230,6 +231,62 @@ export const PATCH = withApiHandler<RouteContext>(async (request, context) => {
   if (invalid) return invalid;
   const body = PatchSchema.parse(await request.json());
 
+  if (body.liveLaunched) {
+    if (!isLiveOutboundAllowed()) {
+      return apiError(liveOutboundBlockedMessage(), {
+        status: 403,
+        code: "live_outbound_paused",
+      });
+    }
+
+    const { data: current, error: campaignError } = await supabaseAdmin
+      .from("campaigns")
+      .select("provider")
+      .eq("id", campaignId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (campaignError) return apiError("Campaign could not be verified.", { status: 503 });
+    if (!current) return apiError("Campaign not found.", { status: 404 });
+
+    if (!isLiveCampaignProvider(body.provider ?? current.provider ?? "mock")) {
+      return apiError(
+        "Switch this campaign to Live before launching. Simulation campaigns do not need Launch.",
+        { status: 400, code: "not_live_campaign" },
+      );
+    }
+
+    const { data: smsStep, error: stepsError } = await supabaseAdmin
+      .from("campaign_steps")
+      .select("id")
+      .eq("owner_id", ownerId)
+      .eq("campaign_id", campaignId)
+      .eq("type", "sms")
+      .limit(1)
+      .maybeSingle();
+    if (stepsError) return apiError("Campaign steps could not be verified.", { status: 503 });
+    if (smsStep) {
+      const readiness = await campaignSmsReadiness(ownerId).catch(() => null);
+      if (readiness === null) {
+        return apiError("Your SMS sender could not be verified. Try again before launching.", {
+          status: 503,
+          code: "campaign_sms_check_unavailable",
+        });
+      }
+      if (readiness === "disabled") {
+        return apiError("Campaign texting is paused. You can keep editing this draft.", {
+          status: 409,
+          code: "campaign_sms_disabled",
+        });
+      }
+      if (readiness === "setup_required") {
+        return apiError("This campaign has a text step. Check your marketing sender in Settings → Messaging, or remove the text step to launch without SMS.", {
+          status: 409,
+          code: "campaign_sms_sender_required",
+        });
+      }
+    }
+  }
+
   let linkResult: Awaited<ReturnType<typeof linkVoiceAssetToCampaign>> | null =
     null;
 
@@ -315,25 +372,6 @@ export const PATCH = withApiHandler<RouteContext>(async (request, context) => {
   }
   if (body.liveLaunched !== undefined) {
     if (body.liveLaunched) {
-      if (!isLiveOutboundAllowed()) {
-        return apiError(liveOutboundBlockedMessage(), {
-          status: 403,
-          code: "live_outbound_paused",
-        });
-      }
-      const { data: current } = await supabaseAdmin
-        .from("campaigns")
-        .select("provider")
-        .eq("id", campaignId)
-        .eq("owner_id", ownerId)
-        .maybeSingle();
-      const provider = (body.provider ?? current?.provider ?? "mock") as string;
-      if (!isLiveCampaignProvider(provider)) {
-        return apiError(
-          "Switch this campaign to Live before launching. Simulation campaigns do not need Launch.",
-          { status: 400, code: "not_live_campaign" },
-        );
-      }
       updates.live_launched = true;
       updates.status = "sending";
       await rebuildScheduledStepRuns(ownerId, campaignId);
