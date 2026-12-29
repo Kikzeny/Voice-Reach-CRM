@@ -16,6 +16,77 @@ export function stripeMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Stripe checkout failed";
 }
 
+export class CheckoutAttemptBlocked extends Error {}
+
+/** Shared by CRM and CRM+AI: concurrent choices retain a single provider claim. */
+export async function checkoutAttemptOptions(
+  stripe: Stripe,
+  customerId: string,
+  preserveAllSubscriptions = false,
+): Promise<Stripe.RequestOptions> {
+  const pending = await stripe.checkout.sessions.list({
+    customer: customerId,
+    status: "open",
+    limit: 100,
+  });
+  if (pending.has_more || pending.data.length)
+    throw new CheckoutAttemptBlocked(
+      "An open checkout already exists. Finish or expire it before choosing another subscription.",
+    );
+  // Keep one key for concurrent requests starting the same attempt, but
+  // allow a fresh attempt after the previous subscription checkout ends.
+  // Setup sessions must not rotate the subscription checkout key.
+  const history = await stripe.checkout.sessions.list({
+    customer: customerId,
+    limit: 100,
+  });
+  const previous = history.data.find(
+    (session) => session.mode === "subscription",
+  );
+  if (
+    previous &&
+    previous.status !== "expired" &&
+    previous.status !== "complete"
+  )
+    throw new CheckoutAttemptBlocked(
+      "An open checkout already exists. Finish or expire it before choosing another subscription.",
+    );
+  if (!previous && history.has_more)
+    throw new CheckoutAttemptBlocked(
+      "Checkout history could not be verified. Try again from Billing.",
+    );
+  // Recheck subscriptions after observing a completed checkout: it may
+  // have finished between our first subscription check and history read.
+  if (previous?.status === "complete") {
+    const current = await stripe.subscriptions.list({
+      customer: customerId,
+      status: "all",
+      limit: 100,
+    });
+    if (
+      current.has_more ||
+      current.data.some(
+        (s) =>
+          preserveAllSubscriptions ||
+          !["canceled", "incomplete_expired"].includes(s.status),
+      )
+    )
+      throw new CheckoutAttemptBlocked(
+        "An existing subscription must be changed in Billing, not purchased again. No duplicate subscription was created.",
+      );
+  }
+  // Version the shared claim when the checkout payload contract changes.
+  // Stripe may cache a failed initial request even when no session exists;
+  // the old key cannot be reused with the corrected Managed Payments field.
+  // Both CRM and AI use the same deterministic v2 claim, after the open-session
+  // and subscription checks above; never randomize keys or rotate on a generic error.
+  return {
+    idempotencyKey: previous
+      ? `myari-base-checkout-v2-${customerId}-${previous.id}`
+      : `myari-base-checkout-v2-${customerId}`,
+  };
+}
+
 export async function createSubscriptionSession(params: {
   planId: PlanId;
   billingPeriod?: BillingPeriod;
@@ -109,19 +180,8 @@ export async function createSubscriptionSession(params: {
         : {}),
     };
 
-  if (params.customerId) {
-    const pending = await stripe.checkout.sessions.list({
-      customer: params.customerId,
-      status: "open",
-      limit: 100,
-    });
-    if (pending.has_more || pending.data.length)
-      throw new Error(
-        "An open checkout already exists. Finish or expire it before choosing another subscription.",
-      );
-  }
   const checkoutOptions = params.customerId
-    ? { idempotencyKey: `myari-base-checkout-${params.customerId}` }
+    ? await checkoutAttemptOptions(stripe, params.customerId)
     : undefined;
   const baseSession: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
