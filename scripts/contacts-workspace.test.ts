@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ContactQuickActions } from "../components/crm/contact-quick-actions";
 import { normalizedContactView, restoreContactView, saveContactView } from "../lib/contacts/view-memory";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -124,4 +127,15 @@ test("contact views survive tab return, honor explicit links and Clear all, and 
   saveContactView(storage,"a","");assert.equal(restoreContactView(storage,"a",""),"");
   assert.equal(restoreContactView(storage,"b",""),"segment=cold-lead");
   assert.equal(normalizedContactView("segment=bad&sort=bad&page=-1&technical=secret"),"");
+});
+
+
+test("a blocked contact cannot open a text from the quick actions", () => {
+  const phone = "+12025550123";
+  const allowed = renderToStaticMarkup(createElement(ContactQuickActions, { phone }));
+  const blocked = renderToStaticMarkup(createElement(ContactQuickActions, { phone, smsBlocked: true }));
+  assert.match(allowed, /href="sms:\+12025550123"/);
+  assert.doesNotMatch(blocked, /href="sms:/);
+  assert.match(blocked, /Text blocked/);
+  assert.match(blocked, /href="tel:\+12025550123"/);
 });
