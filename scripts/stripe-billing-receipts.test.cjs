@@ -7,11 +7,16 @@ const { PGlite } = require("@electric-sql/pglite");
 (async () => {
   const db = new PGlite();
   try {
+    // The in-memory clock can give successive writes the same timestamp, leaving UUIDs to decide their order.
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create sequence public.test_audit_log_order;
+      grant usage on sequence public.test_audit_log_order to service_role;
       create table public.audit_logs (
         id uuid primary key default gen_random_uuid(), owner_id text not null,
         action text not null, entity_type text not null, metadata jsonb not null,
-        created_at timestamptz not null default now()
+        created_at timestamptz not null default (
+          timestamptz '2026-12-23 00:00:00+00' + nextval('public.test_audit_log_order') * interval '1 microsecond'
+        )
       ); grant select,insert on public.audit_logs to service_role;`);
     await db.exec(fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261223060000_stripe_billing_receipts.sql"), "utf8"));
     await db.exec(fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261228195000_stripe_billing_pause_receipts.sql"), "utf8"));

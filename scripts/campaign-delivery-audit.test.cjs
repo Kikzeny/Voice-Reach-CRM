@@ -450,3 +450,62 @@ test('a concurrently running predecessor defers the next outreach step',async()=
 test('final live authorization rechecks pause state rather than trusting a worker cache',async()=>{const f=fixture();f.tables.contacts.push(structuredClone(f.contact));f.tables.consent_records.push(...structuredClone(f.contact.consent_records));f.tables.campaigns.push({id:id(1),owner_id:owner,provider:'live',status:'sending',live_launched:false});const saved=process.env.ALLOW_LIVE_OUTBOUND;process.env.ALLOW_LIVE_OUTBOUND='true';try{const issues=await f.load('lib/providers/send-authorization.ts').authorizeLiveOutbound({ownerId:owner,contactId:id(2),campaignId:id(1),recipientId:id(4),channel:'sms',to:f.contact.phone});assert.ok(issues.length);}finally{if(saved===undefined)delete process.env.ALLOW_LIVE_OUTBOUND;else process.env.ALLOW_LIVE_OUTBOUND=saved;}});
 test('authenticated delivery events update accurate status and do not suppress later lifecycle events',async()=>{const f=fixture();f.seed();f.stubs['@/lib/providers/registry'].getAdapter=()=>f.load('lib/providers/resend.ts').resendProvider;const old=process.env.VOICE_WEBHOOK_SECRET;process.env.VOICE_WEBHOOK_SECRET='synthetic-webhook-secret';try{const route=f.load('app/api/webhooks/voice/route.ts');const call=type=>route.POST(new Request('https://qa.example.test/api/webhooks/voice?provider=resend',{method:'POST',headers:{'content-type':'application/json','x-voice-webhook-secret':'synthetic-webhook-secret'},body:JSON.stringify({type,data:{email_id:'message-1',tags:[{name:'campaign_id',value:id(1)},{name:'recipient_id',value:id(4)}]}})}),{});assert.equal((await call('email.delivered')).status,200);assert.equal(f.tables.campaign_recipients[0].delivery_status,'delivered');await call('email.opened');await call('email.opened');assert.equal(f.engagement.length,2);await call('email.failed');assert.equal(f.tables.campaign_recipients[0].delivery_status,'failed');await call('email.sent');assert.equal(f.engagement.length,3);}finally{if(old===undefined)delete process.env.VOICE_WEBHOOK_SECRET;else process.env.VOICE_WEBHOOK_SECRET=old;}});
 test('signed inbound SMS without required account/receiver mapping fails closed',async()=>{const f=fixture();f.seed();const old=process.env.TWILIO_AUTH_TOKEN;process.env.TWILIO_AUTH_TOKEN='synthetic';try{const raw={From:f.contact.phone,To:'+15555550999',Body:'STOP',MessageSid:'SM-1'};const url='https://qa.example.test/api/webhooks/twilio/sms';f.stubs['@/lib/webhooks/twilio-signature']={twilioWebhookPublicUrl:()=>url,validateTwilioSignature:()=>true};const route=f.load('app/api/webhooks/twilio/sms/route.ts');const response=await route.POST(new Request(url,{method:'POST',body:new URLSearchParams(raw)}));assert.equal(response.status,400);assert.equal(f.engagement.length,0);assert.equal(f.tables.contacts[0].dnc,false);}finally{if(old===undefined)delete process.env.TWILIO_AUTH_TOKEN;else process.env.TWILIO_AUTH_TOKEN=old;}});
+
+test("live launch checks the subscriber SMS sender before changing campaign state or scheduling", async () => {
+  const f = fixture();
+  f.seed();
+  const campaign = f.tables.campaigns[0];
+  campaign.provider = "live";
+  campaign.live_launched = false;
+  f.tables.campaign_steps[0].type = "sms";
+  f.tables.campaign_steps.push({ id: id(980), owner_id: "other-owner", campaign_id: campaign.id, type: "sms" });
+  let senderStatus = "setup_required";
+  let senderChecks = 0;
+  let schedulingCalls = 0;
+  f.stubs["@/lib/campaigns/library-server"] = { isRemovedCampaignDraft: async () => false };
+  f.stubs["@/lib/campaigns/link-voice"] = {};
+  f.stubs["@/lib/campaigns/enroll"] = { rebuildScheduledStepRuns: async () => { schedulingCalls++; } };
+  f.stubs["@/lib/billing/live-outbound"] = {
+    isLiveOutboundAllowed: () => true,
+    isLiveCampaignProvider: (provider) => provider !== "mock",
+  };
+  f.stubs["@/lib/messaging/isv/service"] = {
+    campaignSmsReadiness: async (checkedOwner) => {
+      assert.equal(checkedOwner, owner);
+      senderChecks++;
+      if (!senderStatus) throw Error("Synthetic sender unavailable");
+      return senderStatus;
+    },
+  };
+  const { PATCH } = f.load("app/api/campaigns/[campaignId]/route.ts");
+  const patch = (body) => PATCH(new Request("https://qa.example.test/campaign", {
+    method: "PATCH", body: JSON.stringify(body),
+  }), { params: Promise.resolve({ campaignId: campaign.id }) });
+
+  for (const [readiness, code, status] of [
+    ["setup_required", "campaign_sms_sender_required", 409],
+    ["disabled", "campaign_sms_disabled", 409],
+    [null, "campaign_sms_check_unavailable", 503],
+  ]) {
+    senderStatus = readiness;
+    const response = await patch({ liveLaunched: true });
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).code, code);
+    assert.equal(campaign.live_launched, false);
+    assert.equal(schedulingCalls, 0);
+  }
+  assert.equal((await patch({ liveLaunched: false })).status, 200);
+  assert.equal(senderChecks, 3);
+
+  senderStatus = "ready";
+  assert.equal((await patch({ liveLaunched: true })).status, 200);
+  assert.equal(campaign.live_launched, true);
+  assert.equal(schedulingCalls, 1);
+  assert.equal(senderChecks, 4);
+
+  f.tables.campaign_steps[0].type = "email";
+  senderStatus = "setup_required";
+  assert.equal((await patch({ liveLaunched: true })).status, 200);
+  assert.equal(schedulingCalls, 2);
+  assert.equal(senderChecks, 4);
+});
