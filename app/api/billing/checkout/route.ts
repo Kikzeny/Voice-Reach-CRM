@@ -1,3 +1,4 @@
+import { checkCustomerAcceptance } from "@/lib/legal/acceptance-receipts";
 import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
@@ -49,6 +50,14 @@ export const POST = withApiHandler(async (request) => {
     }
   }
 
+  const saved = await loadSavedSettings(ownerId);
+
+  const chargeImmediately =
+    saved?.billing.subscriptionStatus === "active" ||
+    saved?.billing.subscriptionStatus === "trialing";
+  const acceptanceIssue = await checkCustomerAcceptance(ownerId, chargeImmediately ? "paid" : "trial_and_paid", request);
+  if (acceptanceIssue) return acceptanceIssue;
+
   const stripe = getStripe();
   let customerId = await loadStripeCustomerId(ownerId);
   if (!customerId) {
@@ -69,11 +78,7 @@ export const POST = withApiHandler(async (request) => {
   }
 
   const base = appBaseUrl();
-  const saved = await loadSavedSettings(ownerId);
 
-  const chargeImmediately =
-    saved?.billing.subscriptionStatus === "active" ||
-    saved?.billing.subscriptionStatus === "trialing";
 
   async function run(customer: string) {
     return createSubscriptionSession({

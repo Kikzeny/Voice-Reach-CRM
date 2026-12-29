@@ -1,4 +1,5 @@
 "use client";
+import { fetchWithCustomerAcceptance } from "@/lib/legal/acceptance-client";
 
 import { AiLauncherButton } from "@/components/ai/ai-launcher-button";
 import { AiUsagePanel } from "@/components/billing/ai-usage";
@@ -1433,7 +1434,7 @@ function SettingsSession() {
                       setPortalLoading(true);
                       void (async () => {
                         try {
-                          const res = await fetch("/api/billing/portal", {
+                          const res = await fetchWithCustomerAcceptance("/api/billing/portal", {
                             method: "POST",
                           });
                           const data = await res.json().catch(() => ({}));
@@ -1465,6 +1466,22 @@ function SettingsSession() {
                       ? "Opening…"
                       : subscriptionPaused ? "Open Stripe billing" : "Manage / cancel subscription"}
                   </button>
+                ) : null}
+                {!internalAccess && (subscriptionPaused || settings.billing.subscriptionStatus === "trialing") ? (
+                  <button type="button" disabled={portalLoading} className="ml-3 mt-4 rounded-full border border-outline-variant/40 bg-ivory px-6 py-2.5 text-[14px] font-medium text-ink" onClick={() => {
+                    setPortalLoading(true);
+                    void (async () => {
+                      try {
+                        const res = await fetch("/api/billing/portal?mode=cancel", { method: "POST" });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.url) throw new Error(data.error ?? "Could not open cancellation. Contact hello@myari.io.");
+                        window.location.assign(data.url);
+                      } catch (e) {
+                        setToast({ message: e instanceof Error ? e.message : "Contact hello@myari.io to cancel.", tone: "error" });
+                        setPortalLoading(false);
+                      }
+                    })();
+                  }}>Cancel without accepting new terms</button>
                 ) : null}
                 <p className="mt-3 text-[12px] text-taupe">
                   Starter pay-as-you-go: MyARI tracks each live SMS ($0.03) and

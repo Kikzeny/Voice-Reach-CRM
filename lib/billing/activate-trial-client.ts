@@ -1,3 +1,4 @@
+import { fetchWithCustomerAcceptance } from "@/lib/legal/acceptance-client";
 import {
   clearPendingPlan,
   readPendingPlan,
@@ -14,7 +15,7 @@ export async function activatePendingTrialIfNeeded(): Promise<boolean> {
   const billingPeriod = readPendingBillingPeriod();
   let data: { planId?: string; planPrice?: number; trialing?: boolean };
   try {
-    const res = await fetch("/api/billing/start-trial", {
+    const res = await fetchWithCustomerAcceptance("/api/billing/start-trial", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ planId: pending, billingPeriod }),

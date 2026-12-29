@@ -75,9 +75,7 @@ export function TermsOfServiceContent() {
 
       <LegalSection title="4. Free Trials">
         <p>
-          If a free trial is offered, it will convert to a paid subscription automatically at the
-          end of the trial period unless canceled before it ends. We may modify or terminate trial
-          offers at any time without notice.
+          A free trial may be started without a payment method. At the end of the trial, if no authorized payment method is on file, the subscription pauses rather than charging the customer. If the customer separately authorizes a payment method and the applicable subscription terms, the paid subscription may begin at the end of the trial unless canceled before then. MyARI will present the applicable price, renewal and cancellation terms before payment authorization. Customer acceptance of the Data Protection and Recovery Disclosure does not by itself authorize a charge.
         </p>
       </LegalSection>
 

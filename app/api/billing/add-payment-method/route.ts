@@ -1,3 +1,4 @@
+import { checkCustomerAcceptance } from "@/lib/legal/acceptance-receipts";
 import { hasInternalAccess } from "@/lib/billing/internal/service";
 import { apiError, apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
@@ -6,13 +7,15 @@ import { createPaymentMethodSetupSession, stripeMessage } from "@/lib/billing/st
 import { appBaseUrl, isStripeConfigured } from "@/lib/stripe/config";
 
 /** Stripe Checkout (setup mode) — add a card before or after trial without a new subscription. */
-export const POST = withApiHandler(async () => {
+export const POST = withApiHandler(async (request) => {
   if (!isStripeConfigured()) {
     return apiError("Stripe is not configured.", { status: 503, code: "stripe_not_configured" });
   }
 
   const ownerId = await requireUserId();
   if(await hasInternalAccess(ownerId))return apiError("This internal account has permanent complimentary access. No subscription or payment-method change was made.",{status:409,code:"internal_complimentary"});
+  const acceptanceIssue = await checkCustomerAcceptance(ownerId, "paid", request);
+  if (acceptanceIssue) return acceptanceIssue;
   const customerId = await loadStripeCustomerId(ownerId);
   if (!customerId) {
     return apiError(
