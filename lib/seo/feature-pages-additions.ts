@@ -6,17 +6,19 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Ringless Voicemail for Real Estate Agents",
     description:
-      "Send ringless voicemail drops to real estate leads with MyARI - personalized voice messages in automated campaigns without interrupting prospects.",
+      "Prepare voice recordings and ringless voicemail campaign steps in MyARI.",
     h1: "A More Personal Touch",
     eyebrow: "Ringless voicemail",
     intro:
-      "Voicemail cuts through when texts get ignored. MyARI delivers ringless voicemail (RVM) as part of your follow-up sequences - with scripts and AI voice you control.",
+      "Prepare voice scripts and recordings for ringless voicemail steps in MyARI. Delivery depends on an enabled voicemail provider, plan usage limits, and recipient consent.",
+    availability:
+      "Use Voice Studio to preview audio. Sending requires an enabled voicemail provider and eligible recipients.",
     sections: [
       {
-        h2: "Voice follow-up without the cold call",
+        h2: "Prepare voice follow-up",
         paragraphs: [
-          "Many leads won't answer unknown numbers but will listen to a voicemail on their own time. Ringless voicemail drops your message directly to voicemail - no phone ringing, no awkward interruption.",
-          "Pair RVM with SMS and email in the same campaign so every lead gets the channel that works for them.",
+          "Use a voicemail step to prepare a recorded check-in for your campaign.",
+          "You can combine voicemail, SMS, and email steps. Delivery depends on setup for each channel.",
         ],
       },
       {
@@ -35,8 +37,8 @@ export const ADDITIONAL_FEATURE_PAGES = {
     highlights: [
       { title: "Sequence-ready", body: "Add RVM as a step alongside SMS and email." },
       { title: "Voice Studio", body: "Generate, approve, and link recordings per step." },
-      { title: "Slybroadcast delivery", body: "Production ringless voicemail provider integration." },
-      { title: "Logged on contact", body: "Every drop recorded on the lead timeline." },
+      { title: "Provider setup", body: "Live voicemail requires an enabled provider." },
+      { title: "Delivery status", body: "Review the status reported by your provider when available." },
     ],
     relatedProductHref: "/lead-follow-up",
     relatedProductLabel: "automated lead follow-up",
@@ -473,16 +475,18 @@ export const ADDITIONAL_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Client Email Updates & Newsletter Campaigns",
     description:
-      "Send market updates, newsletters, and nurture emails to real estate clients through MyARI email campaigns - draft with AI, add to sequences, or send to segments.",
+      "Draft real estate newsletters and market updates in Newsletter Studio or prepare email steps in MyARI campaigns.",
     h1: "Email Updates & Newsletters for Your Database",
     eyebrow: "Email campaigns",
     intro:
-      "Stay in touch with past clients and active leads through email - market updates, newsletters, listing announcements, and nurture content. Build emails in campaigns, use AI Assist for drafts, and send to the contacts who need to hear from you.",
+      "Prepare newsletters, market updates, and listing announcements in Newsletter Studio. You can also add email steps to campaigns. Review your audience before sending from an enabled workspace with a configured sender.",
+    availability:
+      "You can save and reopen newsletter drafts. Live email requires a configured sender, an enabled workspace, and eligible recipients.",
     sections: [
       {
         h2: "Newsletter-style email in your CRM",
         paragraphs: [
-          "There is no separate newsletter app to learn. Email steps live inside the same campaign builder as SMS and voicemail - so a monthly market update or listing blast is just another step in your workflow.",
+          "Use Newsletter Studio for a standalone draft or add an email step to a multi-channel campaign.",
         ],
         bullets: [
           "Email steps in multi-day campaigns",
@@ -494,15 +498,15 @@ export const ADDITIONAL_FEATURE_PAGES = {
       {
         h2: "Share tools output with clients",
         paragraphs: [
-          "Copy mortgage calculator results, property search links, and note summaries into email follow-up - send useful content quickly after showings or consults, then track sends on the contact record.",
+          "Add mortgage calculator results, property search links, or a note summary to a draft and review the content before sending.",
         ],
       },
     ],
     highlights: [
-      { title: "Campaign email", body: "Newsletters and updates via email steps." },
-      { title: "AI drafts", body: "Write faster with AI Assist." },
+      { title: "Newsletter Studio", body: "Create, save, and reopen newsletter drafts." },
+      { title: "AI drafts", body: "Prepare copy with AI Assist in eligible workspaces." },
       { title: "Copy & send", body: "Share calculator and search links easily." },
-      { title: "Tracked history", body: "Every send logged on the contact." },
+      { title: "Sending status", body: "Review recorded activity where delivery reporting is configured." },
     ],
     relatedProductHref: "/features/email-automation",
     relatedProductLabel: "email automation",

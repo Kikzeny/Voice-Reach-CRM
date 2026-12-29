@@ -192,25 +192,27 @@ const CORE_FEATURE_PAGES = {
     category: "Follow-up",
     title: "Automated Email Follow-Up for Real Estate",
     description:
-      "Automate real estate email follow-up with MyARI - nurture sequences, market updates, and re-engagement emails tied to your CRM pipeline.",
+      "Plan scheduled email follow-up in MyARI for market updates, nurture, and re-engagement.",
     h1: "Relationships Worth Nurturing",
     eyebrow: "Email automation",
     intro:
-      "Some leads need more than a text. MyARI email automation delivers thoughtful nurture sequences, market touches, and re-engagement emails on schedule.",
+      "Draft and schedule email steps for market updates, nurture, and re-engagement. Sending requires a configured sender and an enabled workspace.",
+    availability:
+      "Email delivery depends on the workspace’s sender setup, plan limits, and recipient eligibility.",
     sections: [
       {
         h2: "Email where it works best",
         paragraphs: [
-          "Email excels for longer-form nurture - market reports, neighborhood updates, and check-ins that build trust over weeks. MyARI automates these touches so they happen consistently.",
+          "Use email steps for market reports, neighborhood updates, and check-ins. Set the timing as you build your sequence.",
         ],
       },
       {
-        h2: "Sequences tied to your pipeline",
+        h2: "Email steps in your campaigns",
         paragraphs: ["Email steps integrate with SMS and RVM in multi-channel campaigns."],
         bullets: [
           "Automated drip sequences on a schedule you set",
           "Personalized templates with contact merge fields",
-          "Send and reply logging on contact records",
+          "Recorded send activity when the email provider reports it",
           "Combine with SMS and voicemail in one workflow",
         ],
       },
@@ -224,7 +226,7 @@ const CORE_FEATURE_PAGES = {
     highlights: [
       { title: "Drip campaigns", body: "Scheduled email sequences over any timeframe." },
       { title: "Template library", body: "Reusable emails for nurture and reactivation." },
-      { title: "CRM integration", body: "Every send logged on the contact timeline." },
+      { title: "CRM activity", body: "Review recorded email activity and available delivery status." },
       { title: "Multi-channel", body: "Mix email with SMS and RVM in one sequence." },
     ],
     relatedProductHref: "/lead-follow-up",

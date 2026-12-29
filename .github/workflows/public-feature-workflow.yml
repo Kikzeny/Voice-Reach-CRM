@@ -98,8 +98,33 @@ jobs:
           const fs=require("fs"),assert=require("node:assert/strict");
           const before=JSON.parse(fs.readFileSync("baseline/geometry.json"));
           const after=JSON.parse(fs.readFileSync("corrected/luxury-correction/after/geometry.json"));
-          // Permit only the current availability corrections on these four pages.
+          // Permit only the current availability corrections on the pages listed here.
           const copyCorrections = {
+          "client-email-updates": {
+            "hero": [
+              "Stay in touch with past clients and active leads through email - market updates, newsletters, listing announcements, and nurture content. Build emails in campaigns, use AI Assist for drafts, and send to the contacts who need to hear from you.",
+              "Prepare newsletters, market updates, and listing announcements in Newsletter Studio. You can also add email steps to campaigns. Review your audience before sending from an enabled workspace with a configured sender."
+            ],
+            "sections": {}
+          },
+          "email-automation": {
+            "hero": [
+              "Some leads need more than a text. MyARI email automation delivers thoughtful nurture sequences, market touches, and re-engagement emails on schedule.",
+              "Draft and schedule email steps for market updates, nurture, and re-engagement. Sending requires a configured sender and an enabled workspace."
+            ],
+            "sections": {
+              "Sequences tied to your pipeline": "Email steps in your campaigns"
+            }
+          },
+          "ringless-voicemail": {
+            "hero": [
+              "Voicemail cuts through when texts get ignored. MyARI delivers ringless voicemail (RVM) as part of your follow-up sequences - with scripts and AI voice you control.",
+              "Prepare voice scripts and recordings for ringless voicemail steps in MyARI. Delivery depends on an enabled voicemail provider, plan usage limits, and recipient consent."
+            ],
+            "sections": {
+              "Voice follow-up without the cold call": "Prepare voice follow-up"
+            }
+          },
             "automation-workflows": {
               "hero": [
                 "Campaigns handle scheduled outreach. Automation workflows add rules - when a lead moves stages, goes quiet, or hits a milestone, MyARI can trigger the next action automatically.",
@@ -142,9 +167,12 @@ jobs:
           const correction = copyCorrections[a.slug];
           for (const region of ["hero", "title"]) {
             for (const key of ["x", "y", "width", "height"]) {
-              // The specified intro edits can wrap differently. Keep other geometry exact.
-              const tolerance = correction && region === "hero" && key === "height" ? 64 : 1;
-              assert.ok(Math.abs(a[region][key] - b[region][key]) <= tolerance, a.slug + " " + a.width + " " + region + " " + key);
+              let tolerance = 1;
+              // Revised intros can wrap differently and move the vertically centered heading.
+              if (correction && region === "hero" && key === "height") tolerance = 64;
+              if (correction && region === "title" && key === "y") tolerance = 32;
+              const delta = Math.abs(a[region][key] - b[region][key]);
+              assert.ok(delta <= tolerance, `${a.slug} ${a.width} ${region} ${key}: ${delta}px (max ${tolerance}px)`);
             }
           }
           if (correction) {
@@ -157,5 +185,5 @@ jobs:
           }
           const photo=s=>new URL(s,"http://localhost").searchParams.get("url")||s;
           assert.equal(photo(a.photo),photo(b.photo));}
-          console.log("PASS: 100 feature-page layouts retain Production geometry and original photographs. Exact availability edits may reflow the hero introduction on four pages.");
+          console.log("PASS: 100 feature-page layouts retain Production geometry and original photographs. Exact availability edits may reflow the hero introduction on the listed pages.");
           NODE
