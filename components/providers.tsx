@@ -1,4 +1,5 @@
 "use client";
+import { CustomerAcceptanceHost } from "@/components/legal/customer-acceptance-host";
 
 import { UtmCapture } from "@/components/marketing/utm-capture";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -34,6 +35,7 @@ export function Providers({ children, publishableKey }: ProvidersProps) {
       signUpFallbackRedirectUrl={AUTH_AFTER_URL}
     >
       <UtmCapture />
+      <CustomerAcceptanceHost />
       {children}
     </ClerkProvider>
   );

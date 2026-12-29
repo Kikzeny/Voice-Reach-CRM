@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/legal/legal-page-shell";
 import { TermsOfServiceContent } from "@/components/legal/terms-of-service-content";
 import { LEGAL_ENTITY_DBA } from "@/lib/legal/company";
-import { LEGAL_POLICY_META } from "@/lib/legal/policy-meta";
+const TERMS_REVISION = "December 29, 2026";
 import { LEGAL_RELATED } from "@/lib/legal/links";
 
 export const metadata: Metadata = {
@@ -16,8 +16,8 @@ export default function TermsPage() {
   return (
     <LegalPageShell
       title="Terms of Service"
-      lastUpdated={LEGAL_POLICY_META.lastUpdated}
-      subtitle={`Effective ${LEGAL_POLICY_META.effectiveDate} · ${LEGAL_ENTITY_DBA}`}
+      lastUpdated={TERMS_REVISION}
+      subtitle={`Version dated ${TERMS_REVISION}; applies prospectively upon acceptance · ${LEGAL_ENTITY_DBA}`}
       related={[...LEGAL_RELATED.terms]}
     >
       <TermsOfServiceContent />

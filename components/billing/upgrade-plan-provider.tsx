@@ -1,4 +1,5 @@
 "use client";
+import { fetchWithCustomerAcceptance } from "@/lib/legal/acceptance-client";
 
 import { UpgradePlanModal } from "@/components/settings/upgrade-plan-modal";
 import { Icon } from "@/components/ui/icon";
@@ -180,7 +181,7 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
 
     if (status === "trialing" && planId === (billing.planId as PlanId)) {
       try {
-        const res = await fetch("/api/billing/add-payment-method", { method: "POST" });
+        const res = await fetchWithCustomerAcceptance("/api/billing/add-payment-method", { method: "POST" });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(
@@ -203,7 +204,7 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
 
     if (status === "none" || status === "canceled") {
       try {
-        const res = await fetch("/api/billing/start-trial", {
+        const res = await fetchWithCustomerAcceptance("/api/billing/start-trial", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ planId }),
@@ -234,7 +235,7 @@ export function UpgradePlanProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const res = await fetch("/api/billing/checkout", {
+      const res = await fetchWithCustomerAcceptance("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId }),

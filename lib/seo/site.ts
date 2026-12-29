@@ -42,6 +42,7 @@ export const PUBLIC_ROUTE_PATTERNS = [
   "/acceptable-use",
   "/refunds",
   "/dpa",
+  "/data-recovery-disclosure/v1",
   "/robots.txt",
   "/sitemap.xml",
 ] as const;

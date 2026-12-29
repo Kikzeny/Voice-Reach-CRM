@@ -1,4 +1,5 @@
 "use client";
+import { fetchWithCustomerAcceptance } from "@/lib/legal/acceptance-client";
 import { useEffect, useState } from "react";
 import { AI_LAUNCH_PLANS, AI_LIMITS } from "@/lib/billing/ai/catalog";
 export function AiNewSubscriptionReview() {
@@ -16,7 +17,7 @@ export function AiNewSubscriptionReview() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/billing/ai/checkout", {
+      const r = await fetchWithCustomerAcceptance("/api/billing/ai/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

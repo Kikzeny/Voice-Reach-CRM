@@ -6,10 +6,12 @@ export const LEGAL_ROUTES = {
   acceptableUse: "/acceptable-use",
   refunds: "/refunds",
   dpa: "/dpa",
+  dataRecoveryV1: "/data-recovery-disclosure/v1",
 } as const;
 
 export const LEGAL_RELATED = {
   terms: [
+    { href: LEGAL_ROUTES.dataRecoveryV1, label: "Data Protection and Recovery Disclosure" },
     { href: LEGAL_ROUTES.privacy, label: "Privacy policy" },
     { href: LEGAL_ROUTES.acceptableUse, label: "Acceptable Use Policy" },
     { href: LEGAL_ROUTES.tcpaConsent, label: "TCPA & Do-Not-Call Policy" },

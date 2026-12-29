@@ -1,3 +1,4 @@
+import { checkCustomerAcceptance } from "@/lib/legal/acceptance-receipts";
 import { z } from "zod";
 import { assistantBody } from "@/lib/assistant/body";
 import { billingAiHandler } from "@/lib/assistant/api";
@@ -13,5 +14,7 @@ export const POST = billingAiHandler(async (request, owner) => {
     })
     .strict()
     .parse(await assistantBody(request));
+  const acceptanceIssue = await checkCustomerAcceptance(owner, "trial_and_paid", request);
+  if (acceptanceIssue) return acceptanceIssue;
   return apiOk(await newAiCheckout(owner, b.planId, b.requestId, aiCheckoutReturnOrigin(request)));
 });
