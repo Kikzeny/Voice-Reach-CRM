@@ -174,26 +174,22 @@ function OwnerNewsletters() {
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <div className="newsletter-workspace">
-      <header className="newsletter-heading newsletter-hero">
-        <div className="newsletter-hero-image"><Image src="/brand/heroes/notes-botanical-office.png" alt="" fill sizes="(max-width: 650px) 80vw, 58vw" /></div>
+      <header className="newsletter-heading newsletter-hero" aria-labelledby="newsletter-studio-title">
+        <div className="newsletter-hero-image"><Image src={editionImage(current)} alt="" fill sizes="(max-width: 560px) 1px, (max-width: 900px) 40vw, 35vw" /></div>
         <div className="newsletter-hero-copy">
           <p className="newsletter-eyebrow">The Newsletter Studio</p>
-          <h1>Stay <em>meaningfully</em> connected.</h1>
-          <p>Thoughtful, professional newsletters that keep you top of mind, add value, and strengthen client relationships.</p>
-        </div>
-      </header>
-      <section className="newsletter-feature" aria-labelledby="featured-edition">
-        <div className="newsletter-feature-image"><Image src={editionImage(current)} alt="" fill sizes="(max-width: 560px) 95vw, 34vw" /></div>
-        <div className="newsletter-feature-copy">
-          <p className="newsletter-eyebrow">This week’s evergreen edition</p>
-          <h2 id="featured-edition">{current.title}</h2>
-          <p>{current.body.split("\n")[2]}</p>
-          <div className="newsletter-actions">
-            <Link className="newsletter-primary" href={href(current.id)}>Personalize this week’s newsletter</Link>
-            <button className="newsletter-secondary" onClick={() => setPreview(current)}>Preview</button>
+          <h1 id="newsletter-studio-title">Stay <em>meaningfully</em> connected.</h1>
+          <div className="newsletter-hero-edition">
+            <p className="newsletter-eyebrow">This week’s evergreen edition</p>
+            <h2 id="featured-edition">{current.title}</h2>
+            <p className="newsletter-edition-excerpt">{current.body.split("\n")[2]}</p>
+            <div className="newsletter-actions">
+              <Link className="newsletter-primary" href={href(current.id)}>Personalize this week’s newsletter</Link>
+              <button type="button" className="newsletter-secondary" onClick={() => setPreview(current)}>Preview</button>
+            </div>
           </div>
         </div>
-      </section>
+      </header>
       <section aria-labelledby="newsletter-manage">
         <h2 id="newsletter-manage">Create &amp; Manage Your Newsletters</h2>
         <nav className="newsletter-controls" aria-label="Newsletter library">
