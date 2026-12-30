@@ -52,3 +52,31 @@ test("network or missing accepted id is uncertain; cannot claim send or silently
     assert.equal(r.ok,false);assert.equal(r.uncertain,true);assert.ok(!JSON.stringify(r).includes("secret"));
   }
 });
+
+const logo={contentId:"logo@myari.test",mimeType:"image/png",contentBase64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX2sAAAAASUVORK5CYII="};
+const rich={...message,html:'<p>Español</p><img src="cid:logo@myari.test" alt="Logo">',inlineImages:[logo]};
+test("reviewed CID asset is encoded inside HTML-related part with plain-text alternative",()=>{
+  const raw=Buffer.from(gmailRawEmail(mailbox,rich),"base64url").toString("utf8");
+  assert.match(raw,/multipart\/alternative/);assert.match(raw,/multipart\/related; type="text\/html"/);
+  assert.match(raw,/Content-Type: image\/png\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: inline\r\nContent-ID: <logo@myari.test>/);
+  assert.ok(raw.includes(logo.contentBase64.slice(0,76)));
+  assert.ok(raw.includes(Buffer.from(rich.html).toString("base64").slice(0,76)));
+  assert.equal((raw.match(/Content-ID:/g)||[]).length,1);
+});
+test("broken, unsafe, duplicate, unreferenced or oversized inline assets block before provider",async()=>{
+  const invalid=[
+    {...rich,inlineImages:[]},
+    {...rich,inlineImages:[logo,logo]},
+    {...rich,html:message.html},
+    {...rich,inlineImages:[{...logo,contentId:"logo@myari.test\r\nBcc: victim@example.test"}]},
+    {...rich,inlineImages:[{...logo,mimeType:"image/svg+xml"}]},
+    {...rich,inlineImages:[{...logo,mimeType:"image/jpeg"}]},
+    {...rich,inlineImages:[{...logo,contentBase64:"not!base64"}]},
+    {...rich,inlineImages:[{...logo,contentBase64:Buffer.alloc(2*1024*1024+1).toString("base64")}]},
+    {...rich,html:'<img src="cid:logo@myari.test"><img src="cid:missing@myari.test">'},
+  ];
+  for(const r of invalid){
+    assert.equal(gmailRawEmail(mailbox,r),null);
+    assert.equal((await sendGmailMailboxCandidate(mailbox,r,async()=>true,()=>{throw Error("must not call");})).status,"blocked");
+  }
+});
