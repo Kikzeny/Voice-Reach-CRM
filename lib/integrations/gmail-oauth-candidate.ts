@@ -66,6 +66,13 @@ function verifyRow(c:Config,owner:string,row:GmailCredentialRow) {
   if(row.owner_id!==owner||row.provider!=='gmail'||norm(row.account_label)!==norm(c.pilotAddress)||m?.verified_email!==true||!safe(m.google_subject)||!Array.isArray(row.scopes)||!row.scopes.includes(SEND_SCOPE)||row.scopes.some(x=>!allowed.has(x))||!row.refresh_token) throw Error('Reconnect Gmail.');
   return m.google_subject;
 }
+// Check stored material without contacting Google or claiming current provider availability.
+export function gmailSavedCredentialUsable(c:Config,owner:string,row:GmailCredentialRow):boolean {
+  try {
+    const sub=verifyRow(c,owner,row);
+    return Number.isFinite(Date.parse(row.expires_at??''))&&safe(open(c.key,owner,'access:'+sub,row.access_token))&&safe(open(c.key,owner,'refresh:'+sub,row.refresh_token!));
+  } catch {return false;}
+}
 export async function refreshGmailCredential(c:Config,owner:string,row:GmailCredentialRow,request:typeof fetch,now=Date.now()) {
   const sub=verifyRow(c,owner,row);
   if(Date.parse(row.expires_at??'')>now+60000) return {accessToken:open(c.key,owner,'access:'+sub,row.access_token),patch:null};

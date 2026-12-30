@@ -22,3 +22,16 @@ test('refresh preserves identity and scoped encrypted token; revoke targets exis
  const revoked=[];assert.equal(await revokeGmailCredential(c,c.pilotOwner,row,async(url,opts)=>{revoked.push([url,opts]);return new Response(null,{status:200});}),true);assert.equal(revoked[0][0],'https://oauth2.googleapis.com/revoke');assert.equal(revoked[0][1].body.get('token'),'fixture-refresh');
  await assert.rejects(refreshGmailCredential(c,'tenant-b',row,m.fetcher));await assert.rejects(refreshGmailCredential(c,c.pilotOwner,{...row,account_label:'other@example.test'},m.fetcher));await assert.rejects(refreshGmailCredential(c,c.pilotOwner,row,mock({scope:SEND_SCOPE+' https://mail.google.com/'}).fetcher,now+3600000));
 });
+
+
+test('saved connection validates owner, account, scope, encrypted material and expiry without provider traffic',async()=>{
+ const {gmailSavedCredentialUsable}=await import('../lib/integrations/gmail-oauth-candidate.ts');
+ const row=await complete(fixture(),mock());
+ assert.equal(gmailSavedCredentialUsable(c,c.pilotOwner,row),true);
+ for(const change of [{owner_id:'tenant-b'},{account_label:'other@example.test'},{scopes:['openid']},{scopes:[SEND_SCOPE,'https://mail.google.com/']},{access_token:'plaintext'},{refresh_token:null},{refresh_token:'invalid'},{expires_at:'invalid'},{metadata:{verified_email:true,google_subject:'wrong-sub'}}])
+   assert.equal(gmailSavedCredentialUsable(c,c.pilotOwner,{...row,...change}),false);
+ assert.equal(gmailSavedCredentialUsable({...c,key:randomBytes(32)},c.pilotOwner,row),false);
+ assert.equal(gmailSavedCredentialUsable(c,'tenant-b',row),false);
+ // Expiration alone is renewable; provider refresh remains a separate dispatch gate.
+ assert.equal(gmailSavedCredentialUsable(c,c.pilotOwner,{...row,expires_at:new Date(now-1000).toISOString()}),true);
+});

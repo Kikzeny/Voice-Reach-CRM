@@ -1,14 +1,14 @@
 import {supabaseAdmin} from '@/lib/supabaseAdmin';
 import {gmailPilotConfig} from './gmail-pilot-config';
-import {refreshGmailCredential,revokeGmailCredential,type GmailCredentialRow} from './gmail-oauth-candidate';
+import {gmailSavedCredentialUsable,refreshGmailCredential,revokeGmailCredential,type GmailCredentialRow} from './gmail-oauth-candidate';
 export async function gmailConnectionStatus(owner:string) {
   const config=gmailPilotConfig(owner);
   if(!config)return {state:'unavailable' as const,connected:false,canConnect:false,account:null};
-  const r=await supabaseAdmin.from('integration_connections').select('account_label,expires_at,metadata').eq('owner_id',owner).eq('provider','gmail').maybeSingle();
-  if(r.error)return {state:'unavailable' as const,connected:false,canConnect:false,account:null};
-  if(!r.data)return {state:'not_connected' as const,connected:false,canConnect:true,account:null};
-  const verified=r.data.account_label===config.pilotAddress.toLowerCase()&&r.data.metadata?.verified_email===true;
-  return {state:verified?'authorized' as const:'reconnect' as const,connected:verified,canConnect:false,account:verified?r.data.account_label:null};
+  let row:Awaited<ReturnType<typeof ownedRow>>;
+  try {row=await ownedRow(owner);} catch {return {state:'unavailable' as const,connected:false,canConnect:false,account:null};}
+  if(!row)return {state:'not_connected' as const,connected:false,canConnect:true,account:null};
+  const usable=gmailSavedCredentialUsable(config,owner,row);
+  return {state:usable?'authorized' as const:'reconnect' as const,connected:usable,canConnect:false,account:usable?row.account_label:null};
 }
 async function ownedRow(owner:string):Promise<(GmailCredentialRow&{id:string})|null> {
   const r=await supabaseAdmin.from('integration_connections').select('id,owner_id,provider,account_label,access_token,refresh_token,expires_at,scopes,metadata,updated_at').eq('owner_id',owner).eq('provider','gmail').maybeSingle();
