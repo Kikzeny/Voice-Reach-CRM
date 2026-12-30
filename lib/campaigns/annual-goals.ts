@@ -33,3 +33,34 @@ export function annualGoalFollowUps(input: unknown) {
     outboundAuthorized: false as const,
   }));
 }
+
+/** Commercial goal IDs deliberately cannot overlap residential or mortgage inquiry IDs. */
+export const COMMERCIAL_ANNUAL_GOALS = [
+  { id: "commercial_space", en: "Find or expand my space", es: "Buscar o ampliar mi espacio", task: "Discuss commercial purchase, lease, relocation or expansion criteria" },
+  { id: "commercial_sale", en: "Sell my commercial property", es: "Vender mi propiedad comercial", task: "Discuss commercial property sale timeline and strategy" },
+  { id: "commercial_business", en: "Buy or sell a business", es: "Comprar o vender un negocio", task: "Discuss business acquisition or sale goals and appropriate representation" },
+  { id: "commercial_valuation", en: "Request a property valuation", es: "Solicitar una evaluación de valor", task: "Confirm property details and prepare commercial market-value review (not appraisal)" },
+  { id: "commercial_planning", en: "Invest or plan ahead", es: "Invertir o planificar", task: "Discuss commercial investment criteria, lease renewal or future goals" },
+] as const;
+export type AnnualGoalsAudience = "residential" | "commercial";
+export type CommercialAnnualGoalId = typeof COMMERCIAL_ANNUAL_GOALS[number]["id"];
+
+export function annualGoalsForAudience(audience: AnnualGoalsAudience) {
+  return audience === "commercial" ? COMMERCIAL_ANNUAL_GOALS : ANNUAL_GOALS;
+}
+
+export function parseAnnualGoalsForAudience(input: unknown, audience: AnnualGoalsAudience): string[] | null {
+  if (audience === "residential") return parseAnnualGoals(input);
+  if (audience !== "commercial" || !Array.isArray(input) || input.length < 1 || input.length > COMMERCIAL_ANNUAL_GOALS.length) return null;
+  if (input.some(id => typeof id !== "string" || !COMMERCIAL_ANNUAL_GOALS.some(goal => goal.id === id))) return null;
+  const selected = new Set(input);
+  return COMMERCIAL_ANNUAL_GOALS.filter(goal => selected.has(goal.id)).map(goal => goal.id);
+}
+
+export function annualGoalFollowUpsForAudience(input: unknown, audience: AnnualGoalsAudience) {
+  const goals = parseAnnualGoalsForAudience(input, audience);
+  if (!goals) return null;
+  return annualGoalsForAudience(audience).filter(goal => goals.includes(goal.id)).map(goal => ({
+    goal: goal.id, title: goal.task, interest: goal.id, outboundAuthorized: false as const,
+  }));
+}

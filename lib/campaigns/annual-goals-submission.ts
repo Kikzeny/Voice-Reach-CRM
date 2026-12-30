@@ -4,7 +4,7 @@ type Dependencies = {
   enabled: boolean;
   origin: string;
   openToken: (token: unknown) => Binding | null;
-  parseGoals: (input: unknown) => string[] | null;
+  parseGoals: (input: unknown, binding: Binding) => string[] | null;
   record: (binding: Binding, goals: string[]) => Promise<string>;
 };
 const headers = { "cache-control": "no-store", "referrer-policy": "no-referrer", "content-type": "application/json; charset=utf-8" };
@@ -39,9 +39,10 @@ export function createAnnualGoalsSubmission(deps: Dependencies) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return answer(400, false);
     const body = raw as Record<string, unknown>;
     if (Object.keys(body).length !== 2 || !Object.hasOwn(body,"token") || !Object.hasOwn(body,"goals")) return answer(400, false);
-    const goals = deps.parseGoals(body.goals);
     const binding = deps.openToken(body.token);
-    if (!goals || !binding) return answer(400, false);
+    if (!binding) return answer(400, false);
+    const goals = deps.parseGoals(body.goals, binding);
+    if (!goals) return answer(400, false);
     try {
       const result = await deps.record(binding, goals);
       if (result === "saved" || result === "already_saved") return answer(200, true);

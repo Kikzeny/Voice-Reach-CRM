@@ -17,7 +17,13 @@ begin
     or p_campaign is null or p_recipient is null or p_contact is null
     or p_goals is null or cardinality(p_goals) not between 1 and 6
     or exists(select 1 from unnest(p_goals) as g where g is null or g not in
-      ('buy','sell','valuation','investment','rent_relocate','market_updates')) then return 'invalid'; end if;
+      ('buy','sell','valuation','investment','rent_relocate','market_updates',
+        'commercial_space','commercial_sale','commercial_business','commercial_valuation','commercial_planning')) then return 'invalid'; end if;
+  -- The service-only route derives audience from the exact campaign binding.
+  -- Mixed goal families and mortgage/financing goals may never create tasks.
+  if exists(select 1 from unnest(p_goals) g where g like 'commercial_%')
+     and (cardinality(p_goals)>5 or exists(select 1 from unnest(p_goals) g where g not like 'commercial_%'))
+     then return 'invalid'; end if;
   select array_agg(g order by g) into v_goals from (select distinct unnest(p_goals) g) canonical;
   -- This exact recipient lock serializes submissions and retries.
   perform 1 from public.campaign_recipients r where r.id=p_recipient
@@ -62,7 +68,12 @@ begin
       when 'valuation' then 'Confirm property address and prepare complimentary valuation'
       when 'investment' then 'Discuss investment property criteria and timeline'
       when 'rent_relocate' then 'Discuss rental or relocation requirements'
-      when 'market_updates' then 'Review requested market updates and existing email eligibility' end;
+      when 'market_updates' then 'Review requested market updates and existing email eligibility'
+      when 'commercial_space' then 'Discuss commercial purchase, lease, relocation or expansion criteria'
+      when 'commercial_sale' then 'Discuss commercial property sale timeline and strategy'
+      when 'commercial_business' then 'Discuss business acquisition or sale goals and appropriate representation'
+      when 'commercial_valuation' then 'Confirm property details and prepare commercial market-value review (not appraisal)'
+      when 'commercial_planning' then 'Discuss commercial investment criteria, lease renewal or future goals' end;
     insert into public.contact_tasks(owner_id,contact_id,title,notes)
       values(p_owner,p_contact,v_title,'Annual goals response: '||v_goal||'. Internal review only; no marketing permission or automatic outreach.');
   end loop;
