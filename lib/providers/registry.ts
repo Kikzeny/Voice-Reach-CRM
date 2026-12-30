@@ -9,6 +9,7 @@ import { authorizeLiveOutbound } from "./send-authorization";
 import { mockProvider } from "./mock";
 import { resendProvider } from "./resend";
 import { gmailPilotProvider, gmailPilotTransportConfigured } from "./gmail-pilot";
+import { gmailPilotPublicFailure } from "./gmail-pilot-policy";
 import { gmailPilotConfig } from "@/lib/integrations/gmail-pilot-config";
 import { slybroadcastProvider } from "./slybroadcast";
 import { twilioProvider } from "./twilio";
@@ -216,7 +217,9 @@ export async function dispatch(
       rawResponse: undefined,
       error: result.ok
         ? undefined
-        : "The provider could not confirm this submission. Review delivery evidence before retrying.",
+        : adapter.id === "gmail"
+          ? gmailPilotPublicFailure(result)
+          : "The provider could not confirm this submission. Review delivery evidence before retrying.",
     };
   } catch {
     if (evidenceId)

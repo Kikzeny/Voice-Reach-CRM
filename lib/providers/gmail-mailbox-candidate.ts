@@ -29,6 +29,7 @@ type Delivery = {
   providerMessageId?: string;
   uncertain?: boolean;
   error?: string;
+  rawResponse?: {code:number};
 };
 
 // No request From override, no CC/BCC, no recipient-supplied header values.
@@ -87,11 +88,11 @@ export async function sendGmailMailboxCandidate(
       body:JSON.stringify({raw}),
     });
     if (response.status === 401 || response.status === 403)
-      return {ok:false,status:"blocked",error:"Reconnect your email or review provider authorization."};
+      return {ok:false,status:"blocked",rawResponse:{code:response.status},error:"Reconnect your email or review provider authorization."};
     if (response.status === 429)
-      return {ok:false,status:"blocked",error:"Your email provider has paused sending. Wait for capacity before continuing."};
+      return {ok:false,status:"blocked",rawResponse:{code:429},error:"Your email provider has paused sending. Wait for capacity before continuing."};
     if (!response.ok)
-      return {ok:false,status:"failed",uncertain:response.status >= 500,error:"Email provider did not confirm submission."};
+      return {ok:false,status:"failed",rawResponse:{code:response.status},uncertain:![400,404,413,422].includes(response.status),error:"Email provider did not confirm submission."};
     const result = await response.json().catch(() => null);
     if (!result || typeof result.id !== "string" || !result.id.trim())
       return {ok:false,status:"failed",uncertain:true,error:"Email submission is uncertain; reconcile before retrying."};

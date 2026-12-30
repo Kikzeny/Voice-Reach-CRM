@@ -36,12 +36,14 @@ test("verified narrow send to authenticated mailbox API with accepted receipt on
   assert.equal(calls,1);assert.deepEqual(r,{ok:true,status:"sent",providerMessageId:"synthetic-provider-reference"});
 });
 test("provider denial/limit fails closed, no automatic retry or provider response disclosure",async()=>{
-  for(const status of [401,403,429,400,503]){
+  for(const status of [401,403,429,400,408,503]){
     let calls=0;
     const r=await sendGmailMailboxCandidate(mailbox,message,async()=>true,async()=>{calls++;return new Response("raw confidential provider body",{status});});
     assert.equal(calls,1);assert.equal(r.ok,false);assert.ok(!JSON.stringify(r).includes("confidential"));
     assert.equal(r.status,[401,403,429].includes(status)?"blocked":"failed");
-    if(status===503)assert.equal(r.uncertain,true);
+    assert.deepEqual(r.rawResponse,{code:status});
+    if(status===503||status===408)assert.equal(r.uncertain,true);
+    if(status===400)assert.equal(r.uncertain,false);
   }
 });
 test("network or missing accepted id is uncertain; cannot claim send or silently retry",async()=>{
