@@ -336,6 +336,7 @@ function SettingsSession() {
     setSaving(true);
     try {
       const data = await persistSettings(settings);
+      setBillingVerified(data.billingVerification?.verified ?? false);
       setSettings(data.settings);
       setSavedSnapshot(JSON.stringify(data.settings));
       saveSettingsLocal(data.settings, user?.id);
