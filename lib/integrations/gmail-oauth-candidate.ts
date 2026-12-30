@@ -56,3 +56,30 @@ export async function completeGmailAuthorization(c:Config, owner:string, cookie:
   // Only encrypted credentials leave this boundary; exact owner/provider constraint at persistence.
   return {owner_id:owner,provider:'gmail',account_label:email,access_token:seal(c.key,owner,'access:'+profile.sub,t.access_token),refresh_token:seal(c.key,owner,'refresh:'+profile.sub,t.refresh_token),expires_at:new Date(now+t.expires_in*1000).toISOString(),scopes,metadata:{google_subject:profile.sub,verified_email:true},updated_at:new Date(now).toISOString()};
 }
+
+// A refresh never changes the connected Google subject or mailbox. Credential rows are
+// loaded only by authenticated owner/provider on the server, and persisted by a CAS.
+export type GmailCredentialRow = {owner_id:string;provider:string;account_label:string;access_token:string;refresh_token:string|null;expires_at:string|null;scopes:string[];metadata:unknown;updated_at:string};
+function verifyRow(c:Config,owner:string,row:GmailCredentialRow) {
+  validate(c,owner);
+  const m=row.metadata as {google_subject?:unknown;verified_email?:unknown}|null;
+  if(row.owner_id!==owner||row.provider!=='gmail'||norm(row.account_label)!==norm(c.pilotAddress)||m?.verified_email!==true||!safe(m.google_subject)||!Array.isArray(row.scopes)||!row.scopes.includes(SEND_SCOPE)||row.scopes.some(x=>!allowed.has(x))||!row.refresh_token) throw Error('Reconnect Gmail.');
+  return m.google_subject;
+}
+export async function refreshGmailCredential(c:Config,owner:string,row:GmailCredentialRow,request:typeof fetch,now=Date.now()) {
+  const sub=verifyRow(c,owner,row);
+  if(Date.parse(row.expires_at??'')>now+60000) return {accessToken:open(c.key,owner,'access:'+sub,row.access_token),patch:null};
+  const refresh=open(c.key,owner,'refresh:'+sub,row.refresh_token!);
+  const r=await request('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.clientId,client_secret:c.clientSecret,grant_type:'refresh_token',refresh_token:refresh})});
+  if(!r.ok) throw Error('Reconnect Gmail.');
+  const t=await r.json() as Record<string,unknown>;
+  const scopes=typeof t.scope==='string'?t.scope.split(/\s+/).filter(Boolean):row.scopes;
+  if(!safe(t.access_token)||typeof t.expires_in!=='number'||!Number.isInteger(t.expires_in)||t.expires_in<=0||t.expires_in>86400||!scopes.includes(SEND_SCOPE)||scopes.some(x=>!allowed.has(x))||(t.refresh_token!==undefined&&!safe(t.refresh_token))) throw Error('Reconnect Gmail.');
+  return {accessToken:t.access_token,patch:{access_token:seal(c.key,owner,'access:'+sub,t.access_token),refresh_token:t.refresh_token?seal(c.key,owner,'refresh:'+sub,t.refresh_token as string):row.refresh_token,expires_at:new Date(now+t.expires_in*1000).toISOString(),scopes,updated_at:new Date(now).toISOString()}};
+}
+export async function revokeGmailCredential(c:Config,owner:string,row:GmailCredentialRow,request:typeof fetch) {
+  const sub=verifyRow(c,owner,row);
+  const token=open(c.key,owner,'refresh:'+sub,row.refresh_token!);
+  const r=await request('https://oauth2.googleapis.com/revoke',{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token})});
+  return r.ok;
+}

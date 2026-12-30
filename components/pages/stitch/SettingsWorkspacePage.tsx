@@ -3,6 +3,7 @@
 import { AiLauncherButton } from "@/components/ai/ai-launcher-button";
 import { AiUsagePanel } from "@/components/billing/ai-usage";
 import { BrandKitPanel } from "@/components/settings/brand-kit-panel";
+import { GmailConnectionCard } from "@/components/settings/gmail-connection-card";
 import { EditorialWorkspaceHero } from "@/components/layout/editorial-workspace-hero";
 import "@/components/settings/settings-premium.css";
 import { ApiKeyModal } from "@/components/settings/api-key-modal";
@@ -883,6 +884,7 @@ function SettingsSession() {
           ) : null}
           {tab === "integrations" ? (
             <>
+              <GmailConnectionCard />
               <LuxuryCard padding="lg">
                 <div className="mb-6 flex items-center justify-between">
                   <h2 className="font-serif text-[22px] font-semibold text-ink">

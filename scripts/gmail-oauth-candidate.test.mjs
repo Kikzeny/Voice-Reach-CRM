@@ -13,3 +13,12 @@ test('cross tenant, state mismatch, expired state and tampering fail before toke
 test('wrong account or unverified email never persists',async()=>{for(const p of [{email:'other@example.test'},{email_verified:false},{sub:''}])await assert.rejects(complete(fixture(),mock({},p)));});
 test('refuses missing or broad scopes and missing refresh token',async()=>{for(const t of [{scope:'openid email'},{scope:SEND_SCOPE+' https://mail.google.com/'},{refresh_token:''},{expires_in:-1}])await assert.rejects(complete(fixture(),mock(t)));});
 test('HTTPS exact callback and no open redirect',()=>{for(const redirectUri of ['http://example.test/api/integrations/gmail/callback','https://example.test/elsewhere','https://example.test/api/integrations/gmail/callback?next=bad'])assert.throws(()=>beginGmailAuthorization({...c,redirectUri},c.pilotOwner));});
+
+test('refresh preserves identity and scoped encrypted token; revoke targets existing credential',async()=>{
+ const {refreshGmailCredential,revokeGmailCredential}=await import('../lib/integrations/gmail-oauth-candidate.ts');
+ const row=await complete(fixture(),mock());
+ const m=mock();const fresh=await refreshGmailCredential(c,c.pilotOwner,row,m.fetcher,now);assert.equal(fresh.accessToken,'fixture-access');assert.equal(fresh.patch,null);assert.equal(m.calls.length,0);
+ const refresh=mock({access_token:'new-access',refresh_token:'new-refresh'});const updated=await refreshGmailCredential(c,c.pilotOwner,row,refresh.fetcher,now+3600000);assert.equal(updated.accessToken,'new-access');assert.ok(!JSON.stringify(updated.patch).includes('new-access'));assert.equal(refresh.calls[0][1].body.get('grant_type'),'refresh_token');assert.equal(refresh.calls[0][1].body.get('refresh_token'),'fixture-refresh');
+ const revoked=[];assert.equal(await revokeGmailCredential(c,c.pilotOwner,row,async(url,opts)=>{revoked.push([url,opts]);return new Response(null,{status:200});}),true);assert.equal(revoked[0][0],'https://oauth2.googleapis.com/revoke');assert.equal(revoked[0][1].body.get('token'),'fixture-refresh');
+ await assert.rejects(refreshGmailCredential(c,'tenant-b',row,m.fetcher));await assert.rejects(refreshGmailCredential(c,c.pilotOwner,{...row,account_label:'other@example.test'},m.fetcher));await assert.rejects(refreshGmailCredential(c,c.pilotOwner,row,mock({scope:SEND_SCOPE+' https://mail.google.com/'}).fetcher,now+3600000));
+});
