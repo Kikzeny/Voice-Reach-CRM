@@ -4,11 +4,13 @@ import { ANNUAL_GOALS, parseAnnualGoals, type AnnualGoalId, type AnnualGoalLangu
 
 type Props = {
   language?: AnnualGoalLanguage;
+  brandName: string;
+  agentSignature: string;
   submit: (goals: AnnualGoalId[]) => Promise<void>;
 };
 
 /** Presentation only: parent must supply a verified POST submission handler. */
-export function AnnualGoalsForm({ language = "en", submit }: Props) {
+export function AnnualGoalsForm({ language = "en", brandName, agentSignature, submit }: Props) {
   const [locale, setLocale] = useState<AnnualGoalLanguage>(language);
   const [selected, setSelected] = useState<AnnualGoalId[]>([]);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -27,7 +29,7 @@ export function AnnualGoalsForm({ language = "en", submit }: Props) {
   return (
     <section lang={locale} className="mx-auto w-full max-w-2xl overflow-hidden rounded-3xl border border-[#dacdbb] bg-[#fff9ef] text-[#422f29] shadow-sm">
       <header className="bg-[#503b32] px-5 py-7 text-center text-[#fff9ef] sm:px-10 sm:py-10">
-        <p className="text-xs font-semibold uppercase tracking-[0.26em] text-[#ead4b4]">KikRealty</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.26em] text-[#ead4b4]">{brandName}</p>
         <p className="mt-3 text-xs uppercase tracking-[0.19em] text-[#ead4b4]">{es ? "Tu próximo capítulo · 2027" : "Your next chapter · 2027"}</p>
         <h1 className="mt-3 font-serif text-3xl font-normal leading-tight sm:text-4xl">{es ? "Un nuevo año. Nuevas posibilidades." : "A new year. New possibilities."}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#f3e9dc]">{es ? "Sea cual sea tu próximo paso, estoy aquí para ayudarte a planificarlo." : "Whatever your next move looks like, I’m here to help you plan it."}</p>
@@ -58,7 +60,7 @@ export function AnnualGoalsForm({ language = "en", submit }: Props) {
           {state === "saving" ? (es ? "Guardando…" : "Saving…") : state === "saved" ? (es ? "Enviado" : "Submitted") : (es ? "Compartir mis planes" : "Share my plans")}
         </button>
         <p role="status" aria-live="polite" className="text-sm leading-relaxed">{state === "saved" ? (es ? "Gracias. Hemos recibido tus planes." : "Thank you. Your goals have been received.") : state === "error" ? (es ? "No se guardaron tus planes. Inténtalo nuevamente." : "Your goals were not saved. Please try again.") : ""}</p>
-        <footer className="border-t border-[#dacdbb] pt-4 text-center text-xs leading-relaxed text-[#5c4a40]">Kikzeny Cartagena · REALTOR® · LPT Realty</footer>
+        <footer className="border-t border-[#dacdbb] pt-4 text-center text-xs leading-relaxed text-[#5c4a40]">{agentSignature}</footer>
       </form>
     </section>
   );
