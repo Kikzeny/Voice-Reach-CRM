@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {BIBLE,blankAnnual,blankDaily,validate,validKey,weekFor,plannerDate} from "../lib/life-legacy/model";
+assert.equal(BIBLE.length,52);assert.equal(BIBLE.reduce((sum,w)=>sum+w.count,0),1189);
+assert.equal(BIBLE[0].range,"Genesis 1–22");assert.match(BIBLE[51].range,/Revelation 22$/);
+assert.equal(weekFor("2027-01-01"),0);assert.equal(weekFor("2027-12-31"),51);
+assert.equal(plannerDate(new Date("2027-01-02T03:00:00Z")),"2027-01-01");
+assert.equal(validKey("2027-02-29"),false);assert.equal(validKey("2027-04-31"),false);assert.equal(validKey("2026-12-31"),false);
+assert(validate("annual",blankAnnual()));assert(validate("2027-01-01",blankDaily()));
+const annual=blankAnnual();annual.bible[0]=23;assert(!validate("annual",annual));
+assert(!validate("2027-01-01",{...blankDaily(),owner_id:"other"}));
+const daily=blankDaily();daily.priorities[0].text="x".repeat(301);assert(!validate("2027-01-01",daily));
+console.log("Life & Legacy model: 14 checks passed; no external calls.");

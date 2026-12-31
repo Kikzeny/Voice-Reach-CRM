@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
+const root=path.resolve(__dirname,".."),modules=new Map(),rows=new Map();
+let actor="founder-test",calls=0;
+const mockDb={from(table){assert.equal(table,"private_life_legacy");calls++;let owner,key;const q={select(){return q},eq(k,v){if(k==="owner_id")owner=v;else if(k==="record_key")key=v;else throw Error("missing scope");return q},async maybeSingle(){assert(owner&&key);return {data:rows.get(owner+":"+key)||null,error:null}}};return q;},
+ async rpc(name,p){calls++;assert.equal(name,"save_private_life_legacy");const k=p.p_owner+":"+p.p_key,old=rows.get(k);if((old?.version??0)!==p.p_expected)return {error:{message:"LIFE_LEGACY_CONFLICT"}};const data={owner_id:p.p_owner,record_key:p.p_key,payload:p.p_payload,version:p.p_expected+1};rows.set(k,data);return {data,error:null}}};
+const stubs={"server-only":{},"@/lib/auth":{requireUserId:async()=>{if(!actor)throw Error("Unauthorized");return actor}},"@/lib/billing/internal/policy":{FOUNDER_ID:"founder-test"},"@/lib/supabaseAdmin":{supabaseAdmin:mockDb}};
+function load(name){if(Object.hasOwn(stubs,name))return stubs[name];const file=path.join(root,name.replace(/^@\//,"")+".ts");if(modules.has(file))return modules.get(file);const mod={exports:{}};modules.set(file,mod.exports);const code=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function("require","module","exports",code)(load,mod,mod.exports);return mod.exports}
+(async()=>{const access=load("@/lib/life-legacy/access"),route=load("app/api/life-legacy/route"),nav=load("app/api/life-legacy/access/route"),model=load("@/lib/life-legacy/model");
+const get=(a=actor,key="annual")=>new Request("https://example.test/api/life-legacy?key="+key,{headers:{"X-MyARI-Owner":a??""}});
+const post=(record=model.blankAnnual(),version=0,origin="https://example.test",who=actor)=>new Request("https://example.test/api/life-legacy",{method:"POST",headers:{origin,"content-type":"application/json","X-MyARI-Owner":who??""},body:JSON.stringify({key:"annual",version,record})});
+delete process.env.LIFE_LEGACY_ENABLED;assert.equal((await route.GET(get())).status,404);assert.equal(calls,0);
+process.env.LIFE_LEGACY_ENABLED="true";actor=null;assert.equal((await route.GET(get())).status,404);actor="ordinary";assert.equal((await route.GET(get())).status,404);assert.equal((await route.POST(post())).status,404);assert.equal((await nav.GET(get())).status,404);assert.equal(calls,0);
+actor="founder-test";assert.equal((await nav.GET(get())).status,200);assert.equal((await route.GET(get("other"))).status,404);assert.equal((await route.GET(get(actor,"2027-02-29"))).status,400);assert.equal((await route.POST(post(undefined,0,"https://foreign.test"))).status,403);assert.equal(calls,0);
+const empty=await route.GET(get());assert.equal(empty.status,200);assert.match(empty.headers.get("cache-control"),/no-store/);assert.equal((await empty.json()).version,0);
+const a=model.blankAnnual();a.word="SYNTHETIC";assert.equal((await route.POST(post(a))).status,200);assert.equal((await (await route.GET(get())).json()).record.word,"SYNTHETIC");assert.equal((await route.POST(post(a))).status,409);
+assert.equal((await route.POST(post({...a,owner_id:"other"},1))).status,400);
+Object.assign(process.env,{LIFE_LEGACY_QA_OWNER_ID:"qa-specific",LIFE_LEGACY_QA_SUPABASE_URL:"https://qa.example.test",NEXT_PUBLIC_SUPABASE_URL:"https://qa.example.test",SUPABASE_URL:"https://qa.example.test",VERCEL_ENV:"preview",NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:"pk_test_synthetic",CLERK_SECRET_KEY:"sk_test_synthetic"});
+assert(access.plannerAllowed("qa-specific"));assert(!access.plannerAllowed("other-qa"));process.env.VERCEL_ENV="production";assert(!access.plannerAllowed("qa-specific"));
+console.log("PASS: founder-only API and navigation, denied actors, CSRF, owner binding, validated dates, version conflict, explicit QA gate, no external providers.");
+})().catch(e=>{console.error(e);process.exitCode=1});
