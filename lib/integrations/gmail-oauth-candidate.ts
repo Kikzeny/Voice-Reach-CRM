@@ -90,3 +90,9 @@ export async function revokeGmailCredential(c:Config,owner:string,row:GmailCrede
   const r=await request('https://oauth2.googleapis.com/revoke',{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token})});
   return r.ok;
 }
+
+// A server-side dispatch snapshot is valid only while the exact credential row still exists.
+// Compare encrypted material and revision, never expose it to the client.
+export function gmailCredentialSnapshotCurrent(c:Config,owner:string,expected:GmailCredentialRow&{id:string},current:(GmailCredentialRow&{id:string})|null):boolean {
+  return Boolean(current && current.id===expected.id && current.updated_at===expected.updated_at && current.access_token===expected.access_token && current.refresh_token===expected.refresh_token && gmailSavedCredentialUsable(c,owner,current));
+}

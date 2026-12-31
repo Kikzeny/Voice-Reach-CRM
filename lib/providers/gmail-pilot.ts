@@ -18,7 +18,7 @@ export const gmailPilotProvider:ProviderAdapter={id:'gmail',label:'Connected Gma
   if(ledger.error||!ledger.data)return {ok:false,status:'blocked',error:'Delivery evidence is unavailable. No message was submitted.'};
   const mailbox=await verifiedGmailMailbox(owner);const body=request.body??'';
   return await sendGmailMailboxCandidate(mailbox,{ownerId:owner,to:request.to,subject:request.subject??'',text:body,html:renderGmailText(body)},async()=>{
-    const issues=await authorizeLiveOutbound(request);const blocked=await emailSuppressionIssue((name,args)=>supabaseAdmin.rpc(name,args),owner,request.to);return !issues.length&&!blocked&&gmailPilotTransportConfigured();
+    const issues=await authorizeLiveOutbound(request);const blocked=await emailSuppressionIssue((name,args)=>supabaseAdmin.rpc(name,args),owner,request.to);return !issues.length&&!blocked&&gmailPilotTransportConfigured()&&await mailbox.stillCurrent();
   },fetch);
  }catch{return {ok:false,status:'blocked',error:'Gmail could not be verified. Reconnect or review sending eligibility.'};}
 }};

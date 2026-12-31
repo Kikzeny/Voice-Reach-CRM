@@ -35,3 +35,19 @@ test('saved connection validates owner, account, scope, encrypted material and e
  // Expiration alone is renewable; provider refresh remains a separate dispatch gate.
  assert.equal(gmailSavedCredentialUsable(c,c.pilotOwner,{...row,expires_at:new Date(now-1000).toISOString()}),true);
 });
+
+test('dispatch snapshot rejects a deleted, replaced, changed or invalid credential before provider submission',async()=>{
+ const {gmailCredentialSnapshotCurrent}=await import('../lib/integrations/gmail-oauth-candidate.ts');
+ const row={...await complete(fixture(),mock()),id:'connection-a'};
+ assert.equal(gmailCredentialSnapshotCurrent(c,c.pilotOwner,row,row),true);
+ for(const current of [null,{...row,id:'connection-b'},{...row,updated_at:new Date(now+1).toISOString()},{...row,access_token:'different'},{...row,refresh_token:null},{...row,owner_id:'other'},{...row,scopes:['openid']}])assert.equal(gmailCredentialSnapshotCurrent(c,c.pilotOwner,row,current),false);
+});
+test('shared-project disconnect never invokes Google-wide revocation and final dispatch checks the exact connection',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const connection=readFileSync(new URL('../lib/integrations/gmail-connection.ts',import.meta.url),'utf8');
+ const pilot=readFileSync(new URL('../lib/providers/gmail-pilot.ts',import.meta.url),'utf8');
+ assert.doesNotMatch(connection,/revokeGmailCredential\s*\(/);
+ assert.match(connection,/return \{disconnected:true,revoked:false\}/);
+ assert.match(connection,/gmailCredentialSnapshotCurrent\(currentConfig,owner,snapshot,await ownedRow\(owner\)\)/);
+ assert.match(pilot,/gmailPilotTransportConfigured\(\)&&await mailbox\.stillCurrent\(\)/);
+});
