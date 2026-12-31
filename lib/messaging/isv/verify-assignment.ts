@@ -3,9 +3,11 @@ import "server-only";
 import { supabaseAdmin as db } from "@/lib/supabaseAdmin";
 import { assignmentForOwner, resolveCredential, digest } from "./service";
 /** Private read-only Twilio verification. Never provisions, purchases, submits, or enables a sender. */
-export async function refreshSenderVerification(owner: string) {
+export async function refreshSenderVerification(owner: string, pendingId?: string) {
   const a = await assignmentForOwner(owner);
   if (!a) throw Error("Sender assignment required.");
+  if (pendingId && (a.id!==pendingId || a.messaging_enabled || a.registration_kind!=="a2p_10dlc" ||
+    !["pending","submitted","approved"].includes(a.registration_status) || a.approved_purpose!=="service")) throw Error("Sender changed.");
   if (isTollfree(a)) {
     const business=await db.from("isv_sending_businesses").select("legal_name,website,customer_profile_sid,verified_at").eq("owner_id",owner).eq("id",a.business_id).maybeSingle();
     if(business.error || !business.data?.verified_at)throw Error("Sending business must be independently verified first.");
@@ -78,6 +80,7 @@ export async function refreshSenderVerification(owner: string) {
       campaign.brand_registration_sid === a.brand_sid &&
       campaign.messaging_service_sid === a.messaging_service_sid &&
       campaign.campaign_status === "VERIFIED" &&
+      (!pendingId || campaign.us_app_to_person_usecase==="CUSTOMER_CARE") &&
       phone.account_sid === a.account_sid &&
       phone.service_sid === a.messaging_service_sid &&
       phone.sid === a.phone_sid &&
@@ -86,10 +89,10 @@ export async function refreshSenderVerification(owner: string) {
       Array.isArray(phone.capabilities) &&
       phone.capabilities.includes("SMS");
     const verifiedAt = new Date().toISOString();
-    const r = await db
+    let update = db
       .from("isv_sms_assignments")
       .update({
-        registration_status: approved ? "approved" : "pending",
+        registration_status: approved ? "approved" : pendingId && ["FAILED","REJECTED"].includes(campaign.campaign_status) ? "rejected" : "pending",
         verification_source: approved ? "twilio_api" : "unverified",
         number_associated: approved,
         verified_at: approved ? verifiedAt : null,
@@ -113,12 +116,16 @@ export async function refreshSenderVerification(owner: string) {
       .eq("brand_sid", a.brand_sid)
       .eq("campaign_sid", a.campaign_sid)
       .eq("messaging_service_sid", a.messaging_service_sid)
-      .eq("phone_sid", a.phone_sid)
-      .select("id");
+      .eq("phone_sid", a.phone_sid);
+    if(pendingId)update=update.eq("messaging_enabled",false).eq("active",true)
+      .eq("approved_purpose","service").eq("registration_status",a.registration_status)
+      .eq("business_id",a.business_id).eq("from_number",a.from_number);
+    const r = await update.select("id");
     if (r.error || r.data?.length !== 1)
       throw Error("Assignment changed during verification.");
     return { approved, sendingEnabled: false };
   } catch {
+    if (pendingId) throw Error("Status unavailable. Your sender was not changed.");
     await db
       .from("isv_sms_assignments")
       .update({
@@ -134,3 +141,4 @@ export async function refreshSenderVerification(owner: string) {
     );
   }
 }
+

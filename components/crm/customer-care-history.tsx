@@ -13,6 +13,7 @@ const labels = {
 };
 type Option = { purpose: keyof typeof labels; contextId: string; date: string };
 type History = {
+  subscriber?: { sender:string; isReply:boolean; issue:string; link:string|null; preview:{body:string;confirmation:string;charge:number}|null };
   optedOut: boolean;
   canMarkRead: boolean;
   historyAvailable: boolean;
@@ -29,6 +30,8 @@ export function CustomerCareHistory({ contactId }: { contactId: string }) {
 function ContactThread({ contactId }: { contactId: string }) {
   const url = `/api/contacts/${encodeURIComponent(contactId)}/customer-care`;
   const [history, setHistory] = useState<History | null>(null);
+  const [reply,setReply]=useState("");
+  const [reviewedReply,setReviewedReply]=useState("");
   const [notice, setNotice] = useState("");
   const [choice, setChoice] = useState("");
   const [review, setReview] = useState<Review | null>(null);
@@ -39,7 +42,7 @@ function ContactThread({ contactId }: { contactId: string }) {
     if (response.status === 404) { if (!signal?.aborted) setHistory(null); return; }
     if (!response.ok) throw new Error("Customer Care history is temporarily unavailable.");
     const data: History = await response.json();
-    if (!signal?.aborted) setHistory(data);
+    if (!signal?.aborted) { setHistory(data); setReviewedReply(""); }
   }, [url]);
 
   useEffect(() => {
@@ -68,14 +71,14 @@ function ContactThread({ contactId }: { contactId: string }) {
   const run = async (action: "review" | "send" | "read" | "refresh") => {
     setBusy(true);
     setNotice("");
-    const confirmation = review?.confirmation;
+    const confirmation = history?.subscriber?.preview?.confirmation ?? review?.confirmation;
     if (action !== "read" && action !== "refresh") setReview(null);
     try {
       if (action === "refresh") {
         await refresh();
         return;
       }
-      const payload = action === "read"
+      const payload = history?.subscriber ? {action,confirmation:action==="send"?confirmation:undefined,reply:reply.trim()||undefined} : action === "read"
         ? { action, messages: unread.map((message) => message.message_sid) }
         : { action, purpose: option?.purpose, contextId: option?.contextId, ...(action === "send" ? { confirmation } : {}) };
       const response = await fetch(url, {
@@ -89,9 +92,10 @@ function ContactThread({ contactId }: { contactId: string }) {
         if (action === "send") await refresh().catch(() => undefined);
         return;
       }
-      if (action === "review") setReview(result);
+      if (action === "review" && history?.subscriber) { setHistory(result);setReviewedReply(reply.trim()); }
+      else if (action === "review") setReview(result);
       else {
-        if (action === "send") setNotice("Message submitted. Checking delivery automatically.");
+        if (action === "send") {setReply("");setReviewedReply("");setNotice("Message submitted. Checking delivery automatically.");}
         await refresh().catch(() => undefined);
       }
     } catch {
@@ -118,11 +122,33 @@ function ContactThread({ contactId }: { contactId: string }) {
   return (
     <LuxuryCard>
       <h2>Customer Care SMS</h2>
-      {history && <CustomerCareConsent key={contactId} contactId={contactId} onChange={() => { setReview(null); void refresh().catch(() => setNotice("Refresh to see updated permissions.")); }}/> }
+      {history && !history.subscriber && <CustomerCareConsent key={contactId} contactId={contactId} onChange={() => { setReview(null); void refresh().catch(() => setNotice("Refresh to see updated permissions.")); }}/> }
       {notice && <p role="status">{notice}</p>}
       {history && (
         <>
           {history.optedOut && <p>SMS is suppressed for this contact.</p>}
+          {history.optedOut && !history.subscriber && <p>Only the recipient can request a restart by texting START or UNSTOP. Separate consent and do-not-contact restrictions still apply.</p>}
+          {history.subscriber && <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+            <p>From {history.subscriber.sender}</p>
+            <p role="status">{history.subscriber.issue || "Service texts permitted"}</p>
+            <a className="underline" href="/dashboard/settings/messaging">Messaging settings</a>
+            {history.subscriber.link && <a className="ml-3 underline" href={history.subscriber.link}>Service opt-in form</a>}
+            {history.subscriber.preview && <>
+              {history.subscriber.isReply && <label className="grid gap-1">Service reply
+                <textarea disabled={busy} value={reply} rows={2} maxLength={160}
+                  placeholder="Answer this customer’s question or use the suggested reply below"
+                  className="rounded-lg border p-2" onChange={e=>setReply(e.target.value)}/>
+              </label>}
+              {reply.trim()!==reviewedReply ? <button type="button" disabled={busy} onClick={()=>reply.trim()?void run("review"):void run("refresh")}>
+                {reply.trim()?"Preview service reply":"Restore suggested message"}
+              </button> : <>
+              <p>{history.subscriber.preview.body}</p>
+              <button type="button" disabled={busy} className="rounded-full bg-rose-gold-deep px-4 py-2 text-white" onClick={()=>void run("send")}>
+                {history.subscriber.isReply?"Send service reply":"Send service check-in"} · 1 segment · up to ${(history.subscriber.preview.charge/1000000).toFixed(6)}
+              </button>
+              </>}
+            </>}
+          </div>}
           {!history.historyAvailable && <p>Outgoing history is temporarily unavailable.</p>}
           <button type="button" disabled={busy} onClick={() => void run("refresh")}>Refresh messages</button>
           {unread.length > 0 && history.canMarkRead && (
@@ -173,3 +199,4 @@ function ContactThread({ contactId }: { contactId: string }) {
     </LuxuryCard>
   );
 }
+

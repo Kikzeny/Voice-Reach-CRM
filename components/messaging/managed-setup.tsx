@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { LEGAL_ENTITY, LEGAL_CONTACT_EMAIL } from "@/lib/legal/company";
+import { OptInQR } from "./opt-in-qr";
 import { SmsPractice } from "./sms-practice";
 import type { MessagingSetup } from "@/lib/messaging/setup-schema";
 const EMPTY = {
@@ -24,6 +26,12 @@ const LABELS = {
   action_required: "Action Required",
 };
 type Snapshot = {
+  used?:number|null;
+  team?:boolean;
+  allowance?:number|null;
+  offer?:string|null;
+  link?:string | null;
+  quote?: {registration:number;monthly:number;inbound:number;outbound:number;carrier:number;limit:number;expires:string} | null;
   registration?: { state: string; label: string; number: string | null };
   saved: { setup: MessagingSetup; savedAt: string } | null;
   channels: { channel: string; state: keyof typeof LABELS; reason: string }[];
@@ -34,6 +42,7 @@ export function ManagedMessagingSetup() {
       consentAcknowledged: boolean;
     }
   >(EMPTY);
+  const [edited, setEdited] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
     [busy, setBusy] = useState(true),
     [notice, setNotice] = useState("");
@@ -44,10 +53,30 @@ export function ManagedMessagingSetup() {
         if (!r.ok) throw Error();
         return r.json();
       })
-      .then((data) => {
+      .then(async (data) => {
         if (active) {
           setSnapshot(data);
           if (data.saved) setForm(data.saved.setup);
+          else if (data.team) {
+            // Do not borrow a real-estate Brand Kit for the separate MyARI support sender.
+            setForm({
+              ...EMPTY,
+              businessName: LEGAL_ENTITY,
+              businessEmail: LEGAL_CONTACT_EMAIL,
+              website: "https://www.myari.io",
+              privacyUrl: "https://www.myari.io/privacy",
+              termsUrl: "https://www.myari.io/terms",
+              useCase: "MyARI provides account access, workspace setup and support ticket updates to existing subscribers who request help. No promotions or real estate marketing.",
+              consentDescription: "Existing subscribers review the optional MyARI service disclosure and text JOIN with the displayed code from their registered phone. Frequency varies. Message and data rates may apply. STOP opts out. HELP requests help.",
+            });
+          } else {
+            const kit = await fetch("/api/settings/brand-kit", {cache:"no-store"})
+              .then(r => r.ok ? r.json() : null).then(r=>r?.kit).catch(()=>null);
+            if (active && kit) setForm(old=>({...old,
+              agentName:kit?.agentName||"", businessName:kit?.businessName||"",
+              businessEmail:kit?.email||"", businessPhone:kit?.phone||"",
+              address:kit?.address||"", website:kit?.website||""}));
+          }
         }
       })
       .catch(() => {
@@ -63,6 +92,33 @@ export function ManagedMessagingSetup() {
       active = false;
     };
   }, []);
+  const state = snapshot?.registration?.state;
+  useEffect(() => {
+    if (busy || !snapshot || !["submitted","pending"].includes(state || "")) return;
+    const controller = new AbortController();
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      if (snapshot.registration?.number) {
+        const update = await fetch("/api/messaging/setup?refresh=sender",{method:"POST",signal:controller.signal}).catch(()=>null);
+        if (!update?.ok && !controller.signal.aborted) setNotice("Sender status unavailable. We’ll check again automatically.");
+      }
+      const data = await fetch("/api/messaging/setup",{cache:"no-store",signal:controller.signal})
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      if (data && !controller.signal.aborted) setSnapshot(data);
+    },60000);
+    return ()=>{clearInterval(timer);controller.abort();};
+  },[busy,snapshot,state]);
+  const quote = snapshot?.quote;
+  const usd = (n:number) => (n/1000000).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:6});
+  async function register() {
+    if (!snapshot?.offer || busy || edited) return;
+    setBusy(true);
+    const result = await fetch("/api/messaging/setup?action=register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(snapshot.offer)}).catch(()=>null);
+    setNotice(result?.ok?"Registration submitted. Sending remains off.":"Submission is unconfirmed. Check sender status before trying again.");
+    const updated = await fetch("/api/messaging/setup",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+    setSnapshot(updated || {...snapshot,offer:null});
+    setBusy(false);
+  }
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -75,7 +131,9 @@ export function ManagedMessagingSetup() {
       });
       if (!r.ok) throw Error();
       const data = await r.json();
-      setSnapshot((old) => (old ? { ...old, saved: data.saved } : old));
+      setForm(data.saved.setup);
+      setEdited(false);
+      setSnapshot((old) => (old ? { ...old, offer:null, link:null, quote:null, saved: data.saved } : old));
       setNotice("Your setup details are saved.");
       const refreshed = await fetch("/api/messaging/setup", { cache: "no-store" })
         .then(response => response.ok ? response.json() : null)
@@ -166,13 +224,46 @@ export function ManagedMessagingSetup() {
           authorized business is the sender.
         </p>
       </section>
+      <section className="space-y-3 rounded-2xl border bg-white p-5 text-sm" aria-label="Next step">
+        <h2 className="font-serif text-xl">Next step</h2>
+        <p>{!snapshot?.saved ? "Review your Brand Kit details below and fill in the blanks. Saving is free." :
+          state==="rejected" || state==="incomplete" ? "Check your business name, website and permission details, then save corrections." :
+          state==="suspended" ? "Sending is paused. Contact support about the sender restriction." :
+          state==="submitted" || state==="pending" ? "Your registration status refreshes here automatically. No need to submit again." :
+          snapshot.link ? "Share your service opt-in link with existing customers. They confirm from their phone." :
+          state==="approved" ? "Sender approved. Sending remains off until delivery and spending controls are verified." :
+          "Your answers are saved. Registration has not been confirmed. Check sender status above."}</p>
+        {snapshot?.link && <div className="flex flex-wrap items-center gap-3">
+          <OptInQR path={snapshot.link}/>
+          <a className="underline" href={snapshot.link}>Preview opt-in form</a>
+          <button type="button" className="rounded-full border px-4 py-2" onClick={async()=>{
+            const url = new URL(snapshot.link!,window.location.origin).href;
+            try { await navigator.clipboard.writeText(url); setNotice("Link copied."); }
+            catch { setNotice(url); }
+          }}>Copy opt-in link</button>
+        </div>}
+        <h3 className="font-semibold">SMS costs</h3>
+        {snapshot?.allowance!=null && <p>Complimentary premium · {usd(snapshot.allowance)} monthly workspace allowance shared across paid services. <a className="underline" href="/dashboard/settings/internal-access">Check usage</a></p>}
+        <p>{quote ? <>Registration {usd(quote.registration)} once · Monthly {usd(quote.monthly)} · Per segment {usd(quote.outbound)} sent / {usd(quote.inbound)} received · Carrier fee up to {usd(quote.carrier)} per segment · Monthly service check-in limit {usd(quote.limit)}. Quote expires {new Date(quote.expires).toLocaleDateString()}.</> :
+          "Setup and practice cost $0. Registration, monthly sender, incoming and outgoing segment rates and carrier fees are awaiting a quote. No purchase is made here."}</p>
+        {quote && snapshot?.used!=null && <p>Service texts this month · {usd(snapshot.used)} reserved · {usd(Math.max(0,quote.limit-snapshot.used))} remaining. Includes submissions awaiting a delivery result.</p>}
+        {edited && snapshot?.offer && <p role="status">Save your changes and review the updated rates before registering.</p>}
+        {!edited && quote && snapshot?.offer && <div className="space-y-2">
+          <p>Register the saved Customer Care program for {snapshot.saved?.setup.businessName} at the rates above. This authorizes registration and recurring fees only. Sending stays off.</p>
+          <button type="button" disabled={busy} className="rounded-full border px-4 py-2" onClick={()=>void register()}>Accept rates and register sender</button>
+        </div>}
+        <p>Long texts and emoji can use more segments. Check the segment count in practice below.</p>
+      </section>
       <SmsPractice />
+      {notice && <p role="status" className="break-all text-sm">{notice}</p>}
       <form
+        onChangeCapture={() => setEdited(true)}
         onSubmit={save}
         className="rounded-2xl border border-outline-variant/20 bg-white p-5 sm:p-6"
       >
         <fieldset disabled={busy || !snapshot} className="space-y-5">
           <h2 className="font-serif text-2xl">Business & sender details</h2>
+          {snapshot?.team && !snapshot.saved && <p>MyARI subscriber support only. Verify the legal name, representative, business phone and address before saving. Keep the separate KikRealty number out of this program.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("businessName", "Legal business or trading name")}
             {field("agentName", "Agent name")}
@@ -300,6 +391,11 @@ export function ManagedMessagingSetup() {
               ))}
             </div>
           </fieldset>
+          {!form.useCase && !form.consentDescription && <button type="button" className="rounded-full border px-4 py-2 text-sm"
+            onClick={()=>setForm({...form,useCase:"Customer service replies and check-ins for existing customers who request text updates. No promotions.",
+            consentDescription:"Customers review our branded disclosure, choose SMS, and confirm by texting the displayed code from their own phone."})}>
+            Use the Customer Care form and service messages
+          </button>}
           <label className="grid gap-2 text-sm">
             What will you send?
             <textarea
@@ -363,13 +459,6 @@ export function ManagedMessagingSetup() {
               </span>
             ) : null}
           </div>
-          <p
-            role="status"
-            aria-live="polite"
-            className="text-sm text-slate-text"
-          >
-            {notice}
-          </p>
         </fieldset>
       </form>
       {!snapshot && !busy ? (
@@ -384,3 +473,4 @@ export function ManagedMessagingSetup() {
     </main>
   );
 }
+

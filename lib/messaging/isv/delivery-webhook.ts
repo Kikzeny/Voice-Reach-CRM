@@ -41,15 +41,25 @@ export async function managedDeliveryWebhook(request: Request, scope?: "customer
       ].includes(raw.MessageStatus || "")
     )
       return new Response(null, { status: 400 });
-    if (scope && (raw.AccountSid !== accountScope || normalizeE164(raw.From || "") !== customerCareSender.number)) return new Response(null, { status: 403 });
+    const from = normalizeE164(raw.From || "");
+    const to = raw.To ? normalizeE164(raw.To) : null;
+    if (!from || (raw.To && !to)) return new Response(null, { status: 400 });
+    if (scope && (raw.AccountSid !== accountScope || from !== customerCareSender.number)) return new Response(null, { status: 403 });
+    if (!scope && from === customerCareSender.number) return new Response(null, { status: 403 });
+    // Routing hints select a credential only; a verified signature is required before any receipt or suppression.
     const assignment = db
       .from("isv_sms_assignments")
       .select("owner_id,id,phone_sid,messaging_service_sid")
       .eq("account_sid", raw.AccountSid)
+      .eq("from_number", from)
       .eq("active", true);
-    const a = await (scope ? assignment.eq("owner_id", customerCareSender.ownerId).eq("from_number", customerCareSender.number) : assignment).maybeSingle();
-    if (a.error || !a.data || (scope && (a.data.phone_sid!==customerCareSender.phoneSid || a.data.messaging_service_sid!==null))) return new Response(null, { status: 403 });
-    const token = await resolveCredential(a.data.owner_id, raw.AccountSid);
+    const matches = await (scope ? assignment.eq("owner_id", customerCareSender.ownerId) : assignment).limit(2);
+    if (matches.error) return new Response(null, { status: 503 });
+    if (matches.data?.length !== 1) return new Response(null, { status: 403 });
+    const a = matches.data[0];
+    if (scope && (a.phone_sid !== customerCareSender.phoneSid || a.messaging_service_sid !== null)) return new Response(null, { status: 403 });
+    if (raw.MessagingServiceSid && raw.MessagingServiceSid !== a.messaging_service_sid) return new Response(null, { status: 403 });
+    const token = await resolveCredential(a.owner_id, raw.AccountSid);
     if (
       !validateTwilioSignature(
         token,
@@ -59,9 +69,28 @@ export async function managedDeliveryWebhook(request: Request, scope?: "customer
       )
     )
       return new Response(null, { status: 403 });
+    // Known message SIDs must belong to this exact workspace AND sender assignment.
+    // Unknown signed SIDs may arrive before the send response; the existing receipt
+    // RPC retains them without projecting a CRM message until the dispatch is known.
+    const dispatches = await db.from("isv_sms_dispatches")
+      .select("owner_id,assignment_id,phone")
+      .eq("provider_sid", raw.MessageSid)
+      .limit(2);
+    if (dispatches.error) return new Response(null, { status: 503 });
+    if (!dispatches.data || dispatches.data.length > 1) return new Response(null, { status: 403 });
+    const dispatch = dispatches.data[0];
+    if (dispatch && (dispatch.owner_id !== a.owner_id ||
+      dispatch.assignment_id !== a.id ||
+      (to && normalizeE164(dispatch.phone) !== to))) return new Response(null, { status: 403 });
+    if(raw.ErrorCode==="21610" && ["failed","undelivered"].includes(raw.MessageStatus)){
+      const hold=await db.rpc("isv_hold_unsubscribed",{
+        p_owner:a.owner_id,p_assignment:a.id,p_key:null,p_sid:raw.MessageSid
+      });
+      if(hold.error||hold.data!==true)return new Response(null,{status:503});
+    }
     const result = await db.rpc("isv_record_delivery", {
-      p_owner: a.data.owner_id,
-      p_assignment: a.data.id,
+      p_owner: a.owner_id,
+      p_assignment: a.id,
       p_sid: raw.MessageSid,
       p_status: raw.MessageStatus || "",
       p_hash: digest(
@@ -77,3 +106,4 @@ export async function managedDeliveryWebhook(request: Request, scope?: "customer
     return new Response(null, { status: 503 });
   }
 }
+
