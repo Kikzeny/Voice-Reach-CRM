@@ -12,6 +12,8 @@ import {
 } from "@/lib/billing/live-outbound";
 import { linkVoiceAssetToCampaign } from "@/lib/campaigns/link-voice";
 import { isUuid } from "@/lib/contacts/is-uuid";
+import { assertCanSendChannel } from "@/lib/billing/plan-limits";
+import { gmailPilotCampaignReadiness } from "@/lib/providers/gmail-campaign-readiness";
 import { campaignSmsReadiness } from "@/lib/messaging/isv/service";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
@@ -231,6 +233,17 @@ export const PATCH = withApiHandler<RouteContext>(async (request, context) => {
   if (invalid) return invalid;
   const body = PatchSchema.parse(await request.json());
 
+  if (body.provider !== undefined) {
+    // Changing sender must never silently leave an already launched campaign active.
+    const current=await supabaseAdmin.from("campaigns").select("provider,live_launched").eq("id",campaignId).eq("owner_id",ownerId).maybeSingle();
+    if(current.error||!current.data)return apiError("Campaign could not be verified.",{status:404});
+    if(current.data.live_launched&&current.data.provider!==body.provider&&(body.provider==="gmail"||current.data.provider==="gmail")&&body.provider!=="mock")return apiError("Pause this campaign before changing its sender.",{status:409});
+    if(body.provider==="gmail"){
+      const ready=await gmailPilotCampaignReadiness(ownerId,campaignId,false);
+      if(ready.issue)return apiError(ready.issue,{status:409,code:"gmail_not_ready"});
+    }
+  }
+
   if (body.liveLaunched) {
     if (!isLiveOutboundAllowed()) {
       return apiError(liveOutboundBlockedMessage(), {
@@ -253,6 +266,13 @@ export const PATCH = withApiHandler<RouteContext>(async (request, context) => {
         "Switch this campaign to Live before launching. Simulation campaigns do not need Launch.",
         { status: 400, code: "not_live_campaign" },
       );
+    }
+
+    if((body.provider??current.provider)==="gmail"){
+      const quota=await assertCanSendChannel(ownerId,"email");
+      if(!quota.ok)return apiError(quota.error??"Email sending allowance could not be verified.",{status:403,code:"gmail_plan_required"});
+      const ready=await gmailPilotCampaignReadiness(ownerId,campaignId,true);
+      if(ready.issue)return apiError(ready.issue,{status:409,code:"gmail_not_ready"});
     }
 
     const { data: smsStep, error: stepsError } = await supabaseAdmin
@@ -365,6 +385,7 @@ export const PATCH = withApiHandler<RouteContext>(async (request, context) => {
       });
     }
     updates.provider = body.provider;
+    if(body.provider==="gmail"&&!body.liveLaunched)updates.live_launched=false;
     // Switching to Simulation always clears the launch gate
     if (!isLiveCampaignProvider(body.provider)) {
       updates.live_launched = false;

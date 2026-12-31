@@ -228,6 +228,8 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
   const [modeSaving, setModeSaving] = useState(false);
   const [testRunOpen, setTestRunOpen] = useState(false);
   const [liveOutboundAllowed, setLiveOutboundAllowed] = useState(false);
+  const [gmailAvailable, setGmailAvailable] = useState(false);
+  const [platformEmailAvailable, setPlatformEmailAvailable] = useState(false);
   const [addPeopleOpen, setAddPeopleOpen] = useState(false);
   const [selectedRecipientIds, setSelectedRecipientIds] = useState<Set<string>>(
     new Set(),
@@ -260,15 +262,18 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
       const envelope = await safeFetch<{
         liveOutboundAllowed?: boolean;
         canSendLive?: boolean;
+        configured?: {gmail?:boolean;email?:boolean};
       }>("/api/providers/status");
       if (envelope.success) {
         setLiveOutboundAllowed(Boolean(envelope.data.liveOutboundAllowed));
+        setGmailAvailable(Boolean(envelope.data.configured?.gmail));
+        setPlatformEmailAvailable(Boolean(envelope.data.configured?.email));
       }
     })();
   }, []);
 
-  const setCampaignMode = async (next: "mock" | "live") => {
-    if (next === "live") {
+  const setCampaignMode = async (next: "mock" | "live" | "gmail") => {
+    if (next !== "mock") {
       if (!liveOutboundAllowed) {
         showToast(
           "Live outbound is paused for demo safety. Set ALLOW_LIVE_OUTBOUND=true in Vercel when ready.",
@@ -276,9 +281,8 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
         );
         return;
       }
-      const ok = window.confirm(
-        "Switch this campaign to LIVE?\n\nThis enables real Slybroadcast / Twilio / email. The scheduler still will not send until you click Launch campaign.",
-      );
+      if(next==="gmail"&&!gmailAvailable){showToast("Connect and verify your Gmail in Settings first.","error");return;}
+      const ok = window.confirm(next==="gmail" ? "Use your connected Gmail sender?\n\nNothing is sent until you explicitly launch this campaign." : "Switch this campaign to LIVE?\n\nNothing is sent until you click Launch campaign.");
       if (!ok) return;
     } else {
       const ok = window.confirm(
@@ -294,7 +298,7 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider: next === "mock" ? "mock" : "slybroadcast",
+          provider: next === "mock" ? "mock" : next === "gmail" ? "gmail" : "slybroadcast",
         }),
       },
     );
@@ -1149,10 +1153,13 @@ export function CampaignDetailPage({ campaignId }: { campaignId: string }) {
       <section className="campaign-settings">
         <h2>Campaign settings</h2>
         <p>Your saved schedule uses your workspace time zone and quiet hours. Submitted messages cannot be recalled.</p>
-        <p>Current delivery mode: {campaign.provider === "mock" ? "Simulation" : "Live"}</p>
+        <p>Current delivery mode: {campaign.provider === "mock" ? "Simulation" : campaign.provider === "gmail" ? "Live · Connected Gmail" : "Live"}</p>
         <div className="campaign-studio-actions">
           {campaign.provider === "mock" ? (
-            <button disabled={modeSaving} onClick={() => void setCampaignMode("live")}>Switch to Live</button>
+            <>
+              {gmailAvailable && steps.length===1 && steps[0].type==="email" && <button disabled={modeSaving||!liveOutboundAllowed} onClick={()=>void setCampaignMode("gmail")}>Use connected Gmail</button>}
+              {(!steps.some(step=>step.type==="email")||platformEmailAvailable) && <button disabled={modeSaving} onClick={() => void setCampaignMode("live")}>{steps.some(step=>step.type==="email")?"Use platform sender":"Switch to Live"}</button>}
+            </>
           ) : (
             <button disabled={modeSaving} onClick={() => void setCampaignMode("mock")}>Use Simulation</button>
           )}
