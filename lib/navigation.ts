@@ -9,6 +9,7 @@ export const dashboardNav: NavItem[] = [
   { label: "Contacts", href: "/dashboard/contacts", icon: "person" },
   { label: "Property Finder", href: "/dashboard/properties", icon: "location_on" },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: "campaign" },
+  { label: "Newsletter Studio", href: "/dashboard/newsletters", icon: "newspaper" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "calendar_today" },
   { label: "Financing & Closing", href: "/dashboard/mortgage", icon: "calculate" },
   { label: "Notes & Strategy", href: "/dashboard/notes", icon: "edit_note" },
@@ -22,5 +23,5 @@ export const dashboardNav: NavItem[] = [
 
 export function isActiveNav(pathname: string, href: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
-  return pathname.startsWith(href);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }

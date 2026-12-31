@@ -111,6 +111,32 @@ const esbuild = require("esbuild");
     await newsletter.getByRole("button", {name:"Save Draft",exact:true}).click();
     ok(await newsletter.evaluate(() => Object.values(JSON.parse(localStorage.getItem("qa-server") || "{}")).length) === 1);
     await newsletter.goto(origin + "/dashboard/newsletters?library");
+    const hero = newsletter.locator(".newsletter-hero");
+    const personalize = hero.getByRole("link", {name:"Personalize this week’s newsletter", exact:true});
+    const previewButton = hero.getByRole("button", {name:"Preview", exact:true});
+    ok(await hero.count() === 1 && await newsletter.locator(".newsletter-feature").count() === 0);
+    const editionHref = await personalize.getAttribute("href");
+    ok(Boolean(editionHref && editionHref.startsWith("/dashboard/newsletters?newsletter=")));
+    for (const width of [1440, 768, 390, 320]) {
+      await newsletter.setViewportSize({width, height:900});
+      ok(await personalize.isVisible() && await previewButton.isVisible());
+      ok(await hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      ok(await hero.evaluate(el => [...el.querySelectorAll("a, button")].every(action => {
+        const r = action.getBoundingClientRect(), h = el.getBoundingClientRect();
+        return r.left >= h.left && r.right <= h.right && r.bottom <= h.bottom && r.height >= 44;
+      })));
+    }
+    await previewButton.click();
+    const modal = newsletter.getByRole("dialog");
+    await modal.waitFor();
+    ok(await modal.getByRole("link", {name:"Personalize newsletter", exact:true}).getAttribute("href") === editionHref);
+    await newsletter.keyboard.press("Escape");
+    await modal.waitFor({state:"hidden"});
+    await newsletter.setViewportSize({width:1440, height:900});
+    await personalize.click();
+    await newsletter.getByLabel("Subject line", {exact:true}).waitFor();
+    ok(new URL(newsletter.url()).searchParams.get("newsletter") === new URL(editionHref, origin).searchParams.get("newsletter"));
+    await newsletter.goto(origin + "/dashboard/newsletters?library");
     const filter = newsletter.getByLabel("Find a saved draft");
     const results = newsletter.locator(".newsletter-drafts h3");
     await filter.fill(" BUYER ");
