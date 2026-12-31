@@ -1,5 +1,6 @@
 "use client";
 import { Fragment } from "react";
+import { LifeLegacyNavigation } from "@/components/life-legacy/navigation";
 import { GrowthNavigationEntry } from "@/components/growth/access";
 import { ConciergeEntry } from "@/components/concierge/entry";
 
@@ -87,10 +88,7 @@ export function DashboardSidebar({
                   <span>{item.label}</span>
                 </Link>
                 {item.href === "/dashboard" && (
-                  <GrowthNavigationEntry
-                    pathname={pathname}
-                    onClose={onMobileClose}
-                  />
+                  <><GrowthNavigationEntry pathname={pathname} onClose={onMobileClose}/><LifeLegacyNavigation pathname={pathname} onClose={onMobileClose}/></>
                 )}
               </Fragment>
             );

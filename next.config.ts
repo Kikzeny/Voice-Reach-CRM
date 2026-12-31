@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       "/resources/2027-realtor-accelerator/preferences",
       "/dashboard",
       "/dashboard/goals/:path*",
+      "/dashboard/life-legacy/:path*",
     ].map((source) => ({
       source,
       headers: [

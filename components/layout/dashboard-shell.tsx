@@ -191,6 +191,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                     "/dashboard/assistant",
                     "/dashboard/concierge",
                     "/dashboard/admin/concierge",
+                    "/dashboard/life-legacy",
                   ].includes(normalizedPath) ? (
                     <div className={DASHBOARD_MAIN_COLUMN}>{children}</div>
                   ) : (
@@ -221,6 +222,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               normalizedPath !== "/dashboard/contacts" &&
               normalizedPath !== "/dashboard/tasks" &&
               normalizedPath !== "/dashboard/assistant" &&
+              normalizedPath !== "/dashboard/life-legacy" &&
               ![
                 "/dashboard/settings",
                 "/dashboard/activity",
@@ -230,7 +232,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               !isCampaignLibraryRoute ? (
                 <AiFloatingButton />
               ) : null}
-              <AiAssistantSidebar />
+              {normalizedPath !== "/dashboard/life-legacy" ? <AiAssistantSidebar /> : null}
             </DashboardHeaderProvider>
           </GrowthAccessProvider>
         </AiAssistantProvider>
