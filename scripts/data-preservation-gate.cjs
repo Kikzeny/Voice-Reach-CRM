@@ -2,17 +2,59 @@
 const { execFileSync } = require('node:child_process');
 const migration = /^supabase\/migrations\/[^/]+\.sql$/i;
 const patterns = [
-  ['DELETE', /\bdelete\s+from\b/i],
+  ['DELETE', /\b(?:delete\s+from|then\s+delete)\b/i],
   ['TRUNCATE', /\btruncate\b/i],
-  ['DROP persistent data', /\bdrop\s+(?:table|schema|database|column|owned|materialized\s+view)\b/i],
+  ['DROP persistent data', /\b(?:drop\s+(?:table|schema|database|column|owned|materialized\s+view)|alter\s+table\b[^;]*\bdrop)\b/i],
   ['cascade', /\b(?:on\s+delete\s+cascade|drop\s+[^;]*\bcascade)\b/i],
-  ['storage mutation', /\b(?:delete\s+from|update|truncate(?:\s+table)?)\s+(?:"storage"|storage)\s*\./i],
+  ['storage mutation', /\b(?:delete\s+from|update|truncate(?:\s+table)?)\s+(?:only\s+)?(?:"storage"|storage)\s*\./i],
 ];
+// PostgreSQL supports nested block comments. Replace the whole comment with
+// whitespace; otherwise words after an inner */ can separate actual SQL keywords.
+// This is conservative lexical review, not a SQL parser. Quoted/dollar-quoted
+// bodies remain in scope; ALTER TABLE DROP (including constraints/defaults)
+// intentionally requires review even when the particular operation is benign.
+function stripComments(sql) {
+  let flat = '', depth = 0, i = 0, quote = '', escapedString = false, quotedMarker = false;
+  while (i < sql.length) {
+    if (quote) {
+      if (sql.startsWith('--', i) || sql.startsWith('/*', i)) quotedMarker = true;
+      const char = sql[i++];
+      flat += char;
+      if (char === '\\' && escapedString && i < sql.length) {
+        flat += sql[i++];
+      } else if (char === quote) {
+        // SQL's doubled quote escapes a quote without closing the string or identifier.
+        if (sql[i] === quote) flat += sql[i++];
+        else { quote = ''; escapedString = false; }
+      }
+    } else if (sql.startsWith('/*', i)) {
+      if (depth === 0) flat += ' ';
+      depth++; i += 2;
+    } else if (depth > 0 && sql.startsWith('*/', i)) {
+      depth--; i += 2;
+    } else if (depth > 0) {
+      i++;
+    } else if (sql.startsWith('--', i)) {
+      flat += ' ';
+      while (i < sql.length && sql[i] !== '\r' && sql[i] !== '\n') i++;
+    } else {
+      const char = sql[i];
+      if (char === "'" || char === '"') {
+        quote = char;
+        escapedString = char === "'" && /(?:^|[^\w])e$/i.test(sql.slice(Math.max(0, i - 2), i));
+      }
+      flat += sql[i++];
+    }
+  }
+  return { flat, ambiguous: depth !== 0 || Boolean(quote) || quotedMarker };
+}
 function findings(sql) {
-  // Keep quoted/dollar-quoted bodies in scope; false positives require review.
-  // Replace comments with spaces so split keyword sequences are still recognized.
-  const flat = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\r\n]*/g, ' ');
-  return patterns.filter(([, pattern]) => pattern.test(flat)).map(([label]) => label);
+  const { flat, ambiguous } = stripComments(sql);
+  const labels = patterns.filter(([, pattern]) => pattern.test(flat)).map(([label]) => label);
+  // Comment-looking text inside quoted dynamic SQL is not safely classifiable
+  // by this scanner; require review rather than hiding a possible statement.
+  if (ambiguous) labels.push('ambiguous quoted SQL or comment');
+  return labels;
 }
 function inspectChanges(changes, load) {
   const errors = [];
