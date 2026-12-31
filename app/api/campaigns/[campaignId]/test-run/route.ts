@@ -12,6 +12,7 @@ import {
   enrollContacts,
   scheduleStepRunsForRecipients,
 } from "@/lib/campaigns/enroll";
+import { gmailPilotCampaignReadiness } from "@/lib/providers/gmail-campaign-readiness";
 import { isLiveProvidersConfigured } from "@/lib/providers/registry";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
@@ -36,13 +37,6 @@ export const POST = withApiHandler<RouteContext>(async (request, context) => {
       status: 403,
       code: "live_outbound_paused",
     });
-  }
-
-  if (live && !providers.voicemail && !providers.sms && !providers.email) {
-    return apiError(
-      "Live sending is not configured yet. Add Twilio (SMS), Slybroadcast (ringless voicemail), and/or Resend (email) in Vercel env, then redeploy. Until then use Simulation mode.",
-      { status: 400, code: "providers_not_configured" },
-    );
   }
 
   const { data: campaign, error: campaignError } = await supabaseAdmin
@@ -111,6 +105,17 @@ export const POST = withApiHandler<RouteContext>(async (request, context) => {
       "Launch an authorized live campaign before requesting live delivery. Simulation previews never change campaign settings.",
       { status: 409 },
     );
+
+  if(campaign.provider==="gmail"){
+    const ready=await gmailPilotCampaignReadiness(ownerId,campaignId,true,body.contactIds);
+    if(ready.issue||!ready.recipientId)return apiError(ready.issue??"Gmail recipient could not be verified.",{status:409,code:"gmail_not_ready"});
+    // Never regenerate or accelerate Gmail step runs: the existing logical send
+    // and its provider evidence must survive retries and duplicate clicks.
+    const tick=await runDueStepRuns({ownerId,campaignId,recipientIds:[ready.recipientId],limit:1,bypassLaunchGate:false});
+    return apiOk({mode:"live",processed:tick.processed,message:"Gmail run checked. Review recorded provider evidence before retrying."});
+  }
+
+  if(!providers.voicemail&&!providers.sms&&!providers.email)return apiError("No eligible live delivery provider is configured.",{status:400,code:"providers_not_configured"});
 
   const needsVoicemail = steps.some((s) => s.type === "voicemail");
   const needsSms = steps.some((s) => s.type === "sms");

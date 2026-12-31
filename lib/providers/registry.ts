@@ -8,6 +8,9 @@ import {
 import { authorizeLiveOutbound } from "./send-authorization";
 import { mockProvider } from "./mock";
 import { resendProvider } from "./resend";
+import { gmailPilotProvider, gmailPilotTransportConfigured } from "./gmail-pilot";
+import { gmailPilotPublicFailure } from "./gmail-pilot-policy";
+import { gmailPilotConfig } from "@/lib/integrations/gmail-pilot-config";
 import { slybroadcastProvider } from "./slybroadcast";
 import { twilioProvider } from "./twilio";
 import type {
@@ -22,6 +25,7 @@ const ADAPTERS: ProviderAdapter[] = [
   slybroadcastProvider,
   twilioProvider,
   resendProvider,
+  gmailPilotProvider,
 ];
 
 function hasSlybroadcastEnv() {
@@ -80,6 +84,8 @@ export function pickAdapterForChannel(
   if (preferred === "mock") return mockProvider;
 
   if (channel === "email") {
+    // Explicit Gmail must never be replaced by the platform sender.
+    if (preferred === "gmail") return gmailPilotProvider;
     if (hasResendEnv()) return resendProvider;
     return mockProvider;
   }
@@ -121,7 +127,7 @@ export async function dispatch(
   if (
     (adapter.id === "mock" && providerId !== "mock") ||
     (adapter.id !== "mock" &&
-      !listAdapters().find((a) => a.id === adapter.id)?.configured)
+      !(adapter.id === "gmail" ? gmailPilotTransportConfigured() && Boolean(gmailPilotConfig(request.ownerId ?? "")) : listAdapters().find((a) => a.id === adapter.id)?.configured))
   )
     return {
       ok: false,
@@ -165,6 +171,7 @@ export async function dispatch(
     if (issues.length)
       return { ok: false, status: "blocked", error: issues.join(" ") };
   }
+  if (adapter.id === "gmail" && (!evidenceEnabled() || !request.idempotencyKey)) return {ok:false,status:"blocked",error:"Verified delivery evidence is required for Gmail."};
   let evidenceId: string | null = null;
   if (adapter.id !== "mock" && evidenceEnabled()) {
     try {
@@ -210,7 +217,9 @@ export async function dispatch(
       rawResponse: undefined,
       error: result.ok
         ? undefined
-        : "The provider could not confirm this submission. Review delivery evidence before retrying.",
+        : adapter.id === "gmail"
+          ? gmailPilotPublicFailure(result)
+          : "The provider could not confirm this submission. Review delivery evidence before retrying.",
     };
   } catch {
     if (evidenceId)

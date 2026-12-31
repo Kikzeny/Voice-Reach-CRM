@@ -50,6 +50,7 @@ export async function beginMessage(
       subject:
         request.channel === "voicemail" ? null : (request.subject ?? null),
       body: request.channel === "voicemail" ? null : (request.body ?? null),
+      ...(provider === "gmail" && request.channel === "email" ? {email_destination:request.to.trim().toLowerCase()} : {}),
       submission_status: "pending",
     })
     .select("id")

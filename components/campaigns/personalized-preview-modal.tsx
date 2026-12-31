@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPreviewRequestGate } from "@/lib/campaigns/preview-request-gate";
 import { Modal } from "@/components/crm/modal";
 import { useContactDirectory } from "@/lib/hooks/use-contacts";
 import { safeFetch } from "@/lib/api-response";
@@ -26,6 +27,17 @@ export function PersonalizedPreviewModal({
   steps: CampaignStep[];
   useSelectedBrandKit?: boolean;
 }) {
+  if (!open) return null;
+  return <OpenPersonalizedPreviewModal key={JSON.stringify(steps)} open={open} onClose={onClose} steps={steps} useSelectedBrandKit={useSelectedBrandKit} />;
+}
+
+function OpenPersonalizedPreviewModal({ open, onClose, steps, useSelectedBrandKit }: {
+  open: boolean;
+  onClose: () => void;
+  steps: CampaignStep[];
+  useSelectedBrandKit?: boolean;
+}) {
+  const requestGate = useRef(createPreviewRequestGate());
   const [contactId,setContactId]=useState("");
   const [contactQuery,setContactQuery]=useState("");
   const {contacts,loading}=useContactDirectory(contactQuery,contactId,[],open);
@@ -33,6 +45,7 @@ export function PersonalizedPreviewModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const preview = async () => {
+    const request = requestGate.current.begin();
     setBusy(true);
     setError("");
     setPreviews([]);
@@ -44,6 +57,7 @@ export function PersonalizedPreviewModal({
         body: JSON.stringify({ contactId, steps }),
       },
     );
+    if (!requestGate.current.isCurrent(request)) return;
     setBusy(false);
     if (result.success) setPreviews(result.data.previews);
     else
@@ -54,7 +68,10 @@ export function PersonalizedPreviewModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        requestGate.current.invalidate();
+        onClose();
+      }}
       title="Personalized message preview"
       description="Review the same subject and body renderer used for delivery. No messages, consent or schedules are changed."
       size="lg"
@@ -67,7 +84,10 @@ export function PersonalizedPreviewModal({
           className="mt-2 w-full rounded-xl border-outline-variant/30"
           value={contactId}
           onChange={(e) => {
+            requestGate.current.invalidate();
             setContactId(e.target.value);
+            setBusy(false);
+            setError("");
             setPreviews([]);
           }}
         >

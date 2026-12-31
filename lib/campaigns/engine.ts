@@ -534,14 +534,13 @@ export async function runDueStepRuns(
           ? "sms"
           : "email";
 
-    // Campaign.provider is the voicemail adapter preference only.
-    // SMS/email always use channel-aware picking (or mock when campaign is in mock/test mode).
+    // Preserve explicit Gmail selection for email; never replace it with Resend.
     const preferredProvider =
       campaign?.provider === "mock"
         ? "mock"
         : channel === "voicemail"
           ? campaign?.provider || undefined
-          : undefined;
+          : channel === "email" && campaign?.provider === "gmail" ? "gmail" : undefined;
 
     // Demo / pre-launch kill-switch: never auto-deliver live SMS / RVM / email.
     if (
@@ -570,10 +569,10 @@ export async function runDueStepRuns(
         executed.push({ runId: run.id, status: "failed" });
         continue;
       }
-      if (channel === "email" && !liveProviders.email) {
+      if (channel === "email" && preferredProvider !== "gmail" && !liveProviders.email) {
         await markOwnedRun(run.id, "failed", {
           error:
-            "Resend email is not configured. Add RESEND_API_KEY and RESEND_FROM_EMAIL.",
+            "No email sender is available. Connect or select an authorized email sender.",
         });
         executed.push({ runId: run.id, status: "failed" });
         continue;

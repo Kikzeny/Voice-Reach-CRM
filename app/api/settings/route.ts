@@ -5,7 +5,7 @@ import { BrandKitSchema, ownedBrandPath } from "@/lib/settings/brand-kit";
 import { apiError } from "@/lib/api-response";
 import { validTimeZone } from "@/lib/calendar/time";
 import { applyLiveIntegrationStatus } from "@/lib/settings/live-integration-status";
-import { billingForSettingsWrite } from "@/lib/billing/verification";
+import { billingForSettingsRead, billingForSettingsWrite } from "@/lib/billing/verification";
 import { apiOk, withApiHandler } from "@/lib/api-response";
 import { requireUserId } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
@@ -223,12 +223,7 @@ export const GET = withApiHandler(async () => {
   const planUsage = await getPlanUsage(ownerId).catch(() => null);
 
   const billingVerification = await readSubscriptionStatus(ownerId);
-  settings.billing = {
-    ...settings.billing,
-    subscriptionStatus: billingVerification.status,
-    billingPeriod: billingVerification.billingPeriod,
-    billedAmount: billingVerification.billedAmount,
-  };
+  settings.billing = billingForSettingsRead(settings.billing, billingVerification);
   return apiOk({
     effectiveInternalAccess:await internalStatus(ownerId),
     settings,
@@ -355,5 +350,8 @@ export const POST = withApiHandler(async (request) => {
     }
   }
 
-  return apiOk({ settings, email, profileSync });
+  // Return the same provider-authoritative display projection as GET, without changing the persisted billing record.
+  const billingVerification = await readSubscriptionStatus(ownerId);
+  settings = { ...settings, billing: billingForSettingsRead(settings.billing, billingVerification) };
+  return apiOk({ settings, email, profileSync, billingVerification });
 });
