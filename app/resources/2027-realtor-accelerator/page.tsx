@@ -26,8 +26,8 @@ export default function AcceleratorPage() {
       <Link href="/resources" className={s.nav}>Explore resources</Link></header>
     <main className={s.wrap}><section className={s.hero}>
       <div><span className={s.eyebrow}>Complimentary 2027 planning edition</span>
-        <h1>Your best year<br/>starts here.</h1>
-        <p className={s.intro}>A practical business accelerator kit for real estate agents ready to turn better follow-up into a more organized, intentional 2027.</p>
+        <h1>2027 Realtor<br/>Accelerator Kit</h1>
+        <p className={s.intro}>The complimentary 2027 Realtor Business Accelerator Kit is a 30-day action plan for real estate agents, with AI prompts, follow-up templates, a content plan and a weekly productivity scorecard.</p>
         <ul className={s.list}>
           {["30 days of purposeful business-building actions", "7 ready-to-customize AI prompts for everyday real estate", "6 relationship-first follow-up templates and a content plan", "A printable weekly productivity scorecard"].map(text =>
             <li key={text}><span aria-hidden="true" className={s.check}>✓</span><span>{text}</span></li>)}
