@@ -1,0 +1,24 @@
+name: Data preservation review
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  migration-data-preservation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test offline review guard
+        run: node --test scripts/data-preservation-gate.test.cjs
+      - name: Review changed database migrations
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/data-preservation-gate.cjs "$BASE" "$HEAD"

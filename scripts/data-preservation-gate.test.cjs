@@ -1,0 +1,14 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {findings,inspectChanges}=require('./data-preservation-gate.cjs');
+test('additive migration allowed',()=>assert.deepEqual(findings('CREATE TABLE example (id uuid PRIMARY KEY); ALTER TABLE example ADD COLUMN title text;'),[]));
+test('delete, truncate and drop flagged',()=>{ for(const sql of ['DELETE FROM records;', 'TRUNCATE TABLE records;', 'DROP TABLE records;', 'ALTER TABLE records DROP COLUMN value;','DROP SCHEMA sample CASCADE;']) assert.ok(findings(sql).length,sql); });
+test('nested function destructive statement flagged',()=>assert.ok(findings('CREATE FUNCTION f() RETURNS void AS $$ BEGIN DELETE FROM records WHERE id = 1; END; $$ LANGUAGE plpgsql;').includes('DELETE')));
+test('comments between keywords cannot bypass guard',()=>assert.ok(findings('DELETE /* review */ FROM records;').includes('DELETE')));
+test('cascade and storage mutation prompt review',()=>{assert.ok(findings('REFERENCES parent(id) ON DELETE CASCADE').includes('cascade'));assert.ok(findings('UPDATE storage.objects SET name = name;').includes('storage mutation'));});
+test('historical migration edits/deletes blocked',()=>{let result=inspectChanges([['M','supabase/migrations/1.sql'],['D','supabase/migrations/2.sql'],['A','docs/readme.md']],()=>{throw Error('unexpected read')});assert.equal(result.length,2);});
+test('new migration checks and no-op',()=>{assert.equal(inspectChanges([['A','supabase/migrations/3.sql']],()=> 'ALTER TABLE example ADD COLUMN test text;').length,0);assert.equal(inspectChanges([['A','supabase/migrations/3.sql']],()=> 'DELETE FROM example;').length,1);assert.equal(inspectChanges([],()=>{throw Error('unexpected read')}).length,0);});
+test('PostgreSQL column DROP without the optional COLUMN keyword requires review',()=>{ for(const sql of ['ALTER TABLE records DROP value;', 'ALTER TABLE ONLY "public"."records" DROP IF EXISTS "value";', 'ALTER TABLE records ADD COLUMN new_value TEXT, DROP value;']) assert.ok(findings(sql).length,sql); });
+test('PostgreSQL MERGE DELETE and storage ONLY require review',()=>{assert.ok(findings('MERGE INTO records USING source ON records.id = source.id WHEN MATCHED THEN DELETE;').includes('DELETE'));assert.ok(findings('UPDATE ONLY "storage"."objects" SET name = name;').includes('storage mutation'));});
+test('nested PostgreSQL block comments between keywords cannot bypass guard',()=>assert.ok(findings('DELETE /* outer /* nested */ remaining */ FROM records;').includes('DELETE')));
+test('comment-like characters inside quoted values cannot obscure following statements',()=>{assert.ok(findings("SELECT '--'; DROP TABLE records;").includes('DROP persistent data'));assert.ok(findings("SELECT '/*'; DELETE FROM records;").includes('DELETE'));assert.ok(findings('SELECT "foo--bar"; DELETE FROM records;').includes('DELETE'));});
