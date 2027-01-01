@@ -19,6 +19,9 @@ const VALUES = {
   TWILIO_AUTH_TOKEN: "SYNTHETIC_NEVER_LIVE",
   TWILIO_FROM_NUMBER: "+15555550001",
   RESEND_API_KEY: "re_synthetic_never_live",
+  // Transport preflight requires a configured signature key; this synthetic
+  // fixture key is restored alongside all other isolated environment values.
+  RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from("synthetic-assistant-webhook-secret").toString("base64"),
   RESEND_FROM_EMAIL: "MyARI Beta <beta@example.test>",
   APP_BASE_URL: "https://myari.example.test",
   OPENAI_API_KEY: "synthetic_never_live",

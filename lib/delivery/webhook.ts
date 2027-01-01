@@ -110,8 +110,10 @@ export function verifyResendSignature(
     Math.abs(now / 1000 - Number(timestamp)) > 300
   )
     return false;
+  const signingKey = Buffer.from(secret, "base64");
+  if (signingKey.length < 16) return false;
   const expected = crypto
-    .createHmac("sha256", Buffer.from(secret, "base64"))
+    .createHmac("sha256", signingKey)
     .update(`${id}.${timestamp}.${body}`)
     .digest();
   return signatures.split(" ").some((part) => {
@@ -124,19 +126,39 @@ export function verifyResendSignature(
     );
   });
 }
+/** Parse Slybroadcast's six quoted pipe-separated disposition fields.
+ * Do not persist destination, reason, carrier or an ambiguous timezone-less timestamp.
+ */
+function parseSlybroadcastPostback(body: string): Record<string, unknown> | null {
+  const match = /^\s*"([0-9]{1,32})"\|"([0-9]{10,15})"\|"(OK|Failure)"\|"([^"|\r\n]{0,512})"\|"([^"|\r\n]{0,64})"\|"([^"|\r\n]{0,200})"\s*$/.exec(
+    body,
+  );
+  if (!match) return null;
+  return {
+    sessionid: match[1],
+    status: match[3] === "OK" ? "delivered" : "failed",
+  };
+}
+
 export async function processDeliveryWebhook(
   request: Request,
   provider: string,
-): Promise<{ status: number; result: string }> {
+): Promise<{ status: number; result: string; acknowledgement?: "OK" }> {
   if (!["twilio", "resend", "slybroadcast"].includes(provider))
     return { status: 404, result: "Unsupported provider" };
   const body = await request.text();
   if (body.length > 262144) return { status: 413, result: "Payload too large" };
+  const json = request.headers.get("content-type")?.includes("json");
+  const nativeVoice = provider === "slybroadcast" && !json && body.includes("|");
   let raw: Record<string, unknown>;
   try {
-    raw = request.headers.get("content-type")?.includes("json")
-      ? JSON.parse(body)
-      : Object.fromEntries(new URLSearchParams(body));
+    if (nativeVoice) {
+      const parsed = parseSlybroadcastPostback(body);
+      if (!parsed) return { status: 400, result: "Invalid event" };
+      raw = parsed;
+    } else {
+      raw = json ? JSON.parse(body) : Object.fromEntries(new URLSearchParams(body));
+    }
     if (!raw || Array.isArray(raw) || typeof raw !== "object") throw Error();
   } catch {
     return { status: 400, result: "Invalid event" };
@@ -181,17 +203,12 @@ export async function processDeliveryWebhook(
   if (lookup.data?.length !== 1)
     return { status: 503, result: "Message correlation pending; retry event" };
   const message = lookup.data[0] as DeliveryMessage;
+  if (
+    (provider === "slybroadcast" && message.channel !== "voicemail") ||
+    (provider === "resend" && message.channel !== "email")
+  )
+    return { status: 503, result: "Message correlation pending; retry event" };
   try {
-    const inserted = await insertDeliveryEvent({
-      owner_id: message.owner_id,
-      message_id: message.id,
-      provider,
-      event_key: event.eventKey,
-      event_type: event.type,
-      occurred_at: event.occurredAt,
-      source: "webhook",
-      error_code: event.errorCode,
-    });
     if (event.type === "opt_out" && message.contact_id) {
       const suppression = await supabaseAdmin
         .from("contacts")
@@ -204,6 +221,16 @@ export async function processDeliveryWebhook(
           result: "Suppression update unavailable; retry event",
         };
     }
+    const inserted = await insertDeliveryEvent({
+      owner_id: message.owner_id,
+      message_id: message.id,
+      provider,
+      event_key: event.eventKey,
+      event_type: event.type,
+      occurred_at: event.occurredAt,
+      source: "webhook",
+      error_code: event.errorCode,
+    });
     if (
       inserted &&
       [
@@ -234,6 +261,7 @@ export async function processDeliveryWebhook(
     return {
       status: 200,
       result: inserted ? "Event recorded" : "Duplicate event ignored",
+      ...(nativeVoice ? { acknowledgement: "OK" as const } : {}),
     };
   } catch {
     return { status: 503, result: "Event recording unavailable; retry event" };
