@@ -132,7 +132,7 @@ export function ClerkSignUp() {
           Create your account
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed text-slate-text">
-          Email and password only — no credit card. Your{" "}
+          Complete the fields below — no credit card. Your{" "}
           {FOUNDING_100.trialDays}-day trial starts when you finish signup.
           We&apos;ll reach out within 24 hours for white-glove setup.
         </p>
