@@ -82,6 +82,12 @@ const guides = {
         "A Alex le gustó la cocina, pero le preocupa el tiempo de viaje. Quiere comparar dos casas de tres habitaciones cerca de la estación antes del martes. Pregunta en qué idioma prefiere recibir las opciones y por qué medio.",
         "En Contactos de MyARI, busca primero el registro de Alex. Guarda una nota con la fecha de la visita y crea una tarea para el martes. Antes de compartir las opciones, confirma la disponibilidad y revisa si Alex ya respondió."
       ]},
+      {h2:"Qué registrar antes de preparar el seguimiento",bullets:[
+        "Idioma preferido: español; solicitud: dos viviendas de tres habitaciones cerca de la estación. Ejemplo ficticio, no un contacto real.",
+        "Permiso: confirma el canal y el propósito aceptados por Alex; no deduzcas permiso para marketing a partir de una visita.",
+        "Próxima acción: tarea para el martes; prepara el borrador y revisa los datos, el permiso y las respuestas antes de enviarlo.",
+        "Boletín: incluye a Alex solo si reúne los requisitos y aceptó recibir actualizaciones periódicas. Registra las respuestas por separado de los envíos."
+      ]},
       {h2:"Dos versiones de una pregunta útil",paragraphs:[
         "Español — «Alex, estoy buscando casas de tres habitaciones cerca de la estación. Si tuvieras que elegir, ¿preferirías caminar menos o tener una cocina más grande?»",
         "English — “Alex, I’m looking for three-bedroom homes near the station. If you had to choose, would you prefer a shorter walk or a larger kitchen?”"
@@ -160,7 +166,7 @@ export type GuideSlug = keyof typeof guides;
 function article<K extends GuideSlug>(slug: K): ResourceArticle {
   const guide: Guide = guides[slug];
   return {
-    slug, path: `/resources/${slug}`, publishedAt:slug in acquisitionGuides ? "2026-12-17" : "2026-12-15", updatedAt:"2026-12-17", readTimeMinutes:1,
+    slug, path: `/resources/${slug}`, publishedAt:slug in acquisitionGuides ? "2026-12-17" : "2026-12-15", updatedAt:slug === "seguimiento-inmobiliario-bilingue" ? "2026-12-21" : "2026-12-17", readTimeMinutes:slug === "seguimiento-inmobiliario-bilingue" ? 2 : 1,
     editorialNote:guide.lang === "es" ? "Ejemplo práctico con datos ficticios." :
       guide.citations ? "Published by MyARI. Monthly US prices checked December 17, 2026 against the linked vendor pages. Confirm current terms before purchase." :
       "Practice workflow with fictional data. Available tools depend on your plan and workspace.",
